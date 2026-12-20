@@ -230,7 +230,8 @@
       out.open = canOpen(S, p);
     }
     // Коли лишилось двоє, до звіряння карт можна запропонувати свару (раз за роздачу)
-    out.svara = remaining(S).length === 2 && !p.svaraAsked;
+    // Свару пропонують, коли лишилось двоє, раз за роздачу; пропозиція коштує ставку кола
+    out.svara = remaining(S).length === 2 && !p.svaraAsked && p.chips >= L;
     out.target = prevIn(S, p.id);
     return out;
   }
@@ -312,12 +313,14 @@
       case 'svara': {
         if (!leg.svara) return false;
         const opp = remaining(S).find((q) => q !== p);
-        p.svaraAsked = true;
-        S.offer = { from: p.id, to: opp.id };
+        // за пропозицію гравець ставить поточну ставку кола; це його хід
+        const paid = pay(S, p, L);
+        p.svaraAsked = true; p.acted = true; p.turns++; p.last = 'свара · ' + paid;
+        S.offer = { from: p.id, to: opp.id, paid };
         S.phase = 'offer';
-        log(S, p.name + ' ' + verb(p, 'пропонує', 'пропонуєте') + ' свару гравцю ' + opp.name +
+        log(S, p.name + ' ' + verb(p, 'ставить', 'ставите') + ' ' + paid + ' і ' + verb(p, 'пропонує', 'пропонуєте') + ' свару гравцю ' + opp.name +
           ': нова роздача з банком ' + S.pot + ', карти не відкриваються.', 'svara');
-        return true; // хід не переходить: відповідь дає інший гравець
+        return true; // далі відповідає суперник
       }
 
       case 'allin': {
@@ -537,9 +540,11 @@
     const f = S.players[S.offer.from], t = S.players[S.offer.to];
     S.offer = null;
     if (!accept) {
+      // відмова: ставка того, хто пропонував, лишається в банку, хід переходить до того, хто відмовив
       S.phase = 'betting';
-      log(S, t.name + ' ' + verb(t, 'відхиляє', 'відхиляєте') + ' свару. Торги тривають.', 'sys');
-      return true;
+      log(S, t.name + ' ' + verb(t, 'відхиляє', 'відхиляєте') + ' свару. Хід переходить до ' + (you(t) ? 'вас' : 'гравця ' + t.name) + '.', 'sys');
+      S.turn = f.id;
+      return after(S);
     }
     const tied = [f.id, t.id].sort((x, y) => x - y);
     S.reveal = [];
