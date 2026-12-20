@@ -422,7 +422,8 @@
         '</b></button><button class="btn small" data-act="dp" aria-label="Більше">+</button></div>';
       h += '<button class="btn danger" data-act="fold">Пас</button>';
       if (leg.svara) h += '<button class="btn" data-act="svara">Запропонувати свару</button>';
-      h += '<div class="hint">Втемну — від ' + (leg.dark ? leg.dark.min : g.level) + ', наступний платить удвічі.' + (g.dealer === V.me ? ' Ви здаєте: втемну не можна.' : '') + '</div>';
+      h += '<div class="hint">' + (leg.dark ? 'Втемну — від ' + leg.dark.min + ', наступний платить удвічі.'
+        : g.dealer === V.me ? 'Ви здаєте: втемну не можна, відкрийте карти.' : 'Фішок замало для темної ставки: відкрийте карти.') + '</div>';
       return h;
     }
     h += '<button class="btn danger" data-act="fold">Пас</button>';
