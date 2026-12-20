@@ -36,7 +36,7 @@
   body.in-game .top-actions { flex-wrap: nowrap; gap: 2px; align-items: center; margin-left: auto; }
   body.in-game .conn { margin: 0 8px; }
   body.in-game #screen { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  body.in-game .layout { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+  body.in-game .layout { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; align-items: stretch; }
   body.in-game .table { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
   body.in-game .table > .msg { display: none; }
 
@@ -131,6 +131,38 @@
   body.in-game .log ol { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: calc(14px + env(safe-area-inset-bottom)); max-height: none; }
 }
 
+/* Багато гравців (7–10): компактніші місця */
+.opps.n7 .seat:not(.empty), .opps.n8 .seat:not(.empty), .opps.n9 .seat:not(.empty), .opps.n10 .seat:not(.empty) { width: 124px; padding: 6px 8px 5px; gap: 3px; }
+.opps.n7 .seat .tag, .opps.n8 .seat .tag, .opps.n9 .seat .tag, .opps.n10 .seat .tag,
+.opps.n8 .seat .say, .opps.n9 .seat .say, .opps.n10 .seat .say { display: none; }
+.opps.n7 .seat .cards, .opps.n8 .seat .cards, .opps.n9 .seat .cards, .opps.n10 .seat .cards { --cw: 24px; min-height: 0; }
+.opps.n7 .seat .chips, .opps.n8 .seat .chips, .opps.n9 .seat .chips, .opps.n10 .seat .chips { font-size: 17px; }
+.opps.n8 .seat:not(.empty), .opps.n9 .seat:not(.empty), .opps.n10 .seat:not(.empty) { width: 108px; }
+.opps.n8 .seat .cards, .opps.n9 .seat .cards, .opps.n10 .seat .cards { --cw: 20px; }
+.opps.n8 .seat.mine, .opps.n9 .seat.mine, .opps.n10 .seat.mine { width: 128px; }
+.opps.n8 .seat .nm, .opps.n9 .seat .nm, .opps.n10 .seat .nm { font-size: 13px; }
+.mini.many .mseat { width: 40px; height: 40px; font-size: 12px; }
+.mini.many { height: 210px; }
+/* онлайн-лобі на 10 місць */
+.mini.big { max-width: 460px; height: 300px; }
+.mini.big .mseat { width: 70px; height: 46px; font-size: 12px; border-radius: 12px; }
+@media (max-width: 760px) { .mini.big { height: 290px; } .mini.big .mseat { width: 62px; height: 42px; font-size: 11.5px; } }
+@media (max-width: 760px) {
+  body.in-game .opps.n7 .seat, body.in-game .opps.n8 .seat, body.in-game .opps.n9 .seat, body.in-game .opps.n10 .seat {
+    width: 76px; padding: 4px 6px; gap: 2px;
+    left: clamp(40px, calc(50% + (var(--x) - 50) * 1.05%), calc(100% - 40px));
+  }
+  body.in-game .opps.n7 .seat .cards, body.in-game .opps.n8 .seat .cards, body.in-game .opps.n9 .seat .cards, body.in-game .opps.n10 .seat .cards { display: none; }
+  body.in-game .opps.n7 .seat.shown .cards, body.in-game .opps.n8 .seat.shown .cards, body.in-game .opps.n9 .seat.shown .cards, body.in-game .opps.n10 .seat.shown .cards { display: flex; --cw: 18px; gap: 2px; }
+  body.in-game .opps.n7 .seat .nm, body.in-game .opps.n8 .seat .nm, body.in-game .opps.n9 .seat .nm, body.in-game .opps.n10 .seat .nm { font-size: 11.5px; }
+  body.in-game .opps.n7 .seat .chips, body.in-game .opps.n8 .seat .chips, body.in-game .opps.n9 .seat .chips, body.in-game .opps.n10 .seat .chips { font-size: 13px; }
+  body.in-game .opps.n7 .seat .chips::before, body.in-game .opps.n8 .seat .chips::before, body.in-game .opps.n9 .seat .chips::before, body.in-game .opps.n10 .seat .chips::before { width: 9px; height: 9px; margin-right: 3px; }
+  body.in-game .opps.n7 .seat .badge, body.in-game .opps.n8 .seat .badge, body.in-game .opps.n9 .seat .badge, body.in-game .opps.n10 .seat .badge { font-size: 8.5px; padding: 0 4px; }
+  body.in-game .opps.n7 .seat .rt, body.in-game .opps.n8 .seat .rt, body.in-game .opps.n9 .seat .rt, body.in-game .opps.n10 .seat .rt { font-size: 8px; padding: 0 5px; top: -8px; }
+  body.in-game .opps.n7 .seat .res, body.in-game .opps.n8 .seat .res, body.in-game .opps.n9 .seat .res, body.in-game .opps.n10 .seat .res { font-size: 9.5px; }
+  body.in-game .opps.n7 .seat.mine, body.in-game .opps.n8 .seat.mine, body.in-game .opps.n9 .seat.mine, body.in-game .opps.n10 .seat.mine { width: auto; padding: 3px 10px; }
+}
+
 /* низькі телефони: дрібніші карти й кнопки */
 @media (max-width: 760px) and (max-height: 720px) {
   body.in-game .me { gap: 6px; padding-top: 10px; }
@@ -142,4 +174,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .log { transition: none !important; }
+}
+/* 8–10 гравців на широкому екрані: значок «здає» в куті, щоб не збільшував висоту місця */
+@media (min-width: 761px) {
+  .opps.n8 .seat .dlr, .opps.n9 .seat .dlr, .opps.n10 .seat .dlr { position: absolute; top: -9px; right: 8px; margin: 0; font-size: 9px; padding: 0 6px; z-index: 2; }
 }

@@ -4,7 +4,7 @@
   const E = window.Seka;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const SEATS = 6;
+  const SEATS = 10;
 
   /* ---------- Вигляд (як у грі з ботами) ---------- */
   const FELTS = [
@@ -135,9 +135,12 @@
   }
 
   /* ---------- Лобі ---------- */
-  function seatPos(j) {
-    const a = (90 + j * 360 / SEATS) * Math.PI / 180;
-    return { x: 50 + 36 * Math.cos(a), y: 50 + 36 * Math.sin(a) };
+  // місце j із n (j=0 внизу, далі за годинниковою стрілкою); для 8–10 місць овал ширший
+  function seatPos(j, n) {
+    n = n || SEATS;
+    const a = (90 + j * 360 / n) * Math.PI / 180;
+    const rx = n >= 8 ? 40 : 36, ry = n >= 8 ? 38 : 36;
+    return { x: 50 + rx * Math.cos(a), y: 50 + ry * Math.sin(a) };
   }
   const rot = (i) => (i - (V.me === null ? 0 : V.me) + SEATS) % SEATS;
 
@@ -237,7 +240,15 @@
       if (ui.pendingPeek >= 0) ui.shown[ui.pendingPeek] = true; else ui.shown = [true, true, true];
     }
     ui.pendingPeek = -1;
-    $('#opps').innerHTML = g.players.map(seatHTML).join('');
+    // гравцям — лише зайняті місця, рівномірно по колу від вас; глядачам — усі 10 місць, щоб було куди сісти
+    let slots;
+    if (V.me === null) slots = g.players.map((p) => ({ p, j: p.id, n: SEATS }));
+    else {
+      const occ = g.players.filter((p) => !p.empty).sort((a, b) => rot(a.id) - rot(b.id));
+      slots = occ.map((p, k) => ({ p, j: k, n: occ.length }));
+    }
+    $('#opps').className = 'opps n' + (V.me === null ? SEATS : slots.length);
+    $('#opps').innerHTML = slots.map((s) => seatHTML(s.p, s.j, s.n)).join('');
     renderCenter();
     renderMe();
     $('#log').innerHTML = '';
@@ -251,8 +262,8 @@
   const cdHTML = () => (endAt() ? ' <span class="cd">' + secs() + ' с</span>' : '');
   const leftTxt = () => (endAt() ? ' Залишилось' + cdHTML() + '.' : ' Без обмеження часу.');
 
-  function seatHTML(p) {
-    const g = V.game, j = rot(p.id), pos = seatPos(j);
+  function seatHTML(p, j, n) {
+    const g = V.game, pos = seatPos(j, n);
     const style = 'style="--s:' + (j + 1) + ';--x:' + pos.x.toFixed(1) + ';--y:' + pos.y.toFixed(1) + '"';
     if (p.empty) {
       return V.me === null

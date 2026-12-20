@@ -10,7 +10,7 @@ const VERSION = require('./public/version.js').version;
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUB = path.join(__dirname, 'public');
-const SEATS = 6;
+const SEATS = 10;
 const MAX_ROOMS = 500;
 const MAX_MEMBERS = 20;
 const SPEED = Math.max(1, Number(process.env.SEKA_SPEED) || 1); // лише для тестів: прискорює всі таймери

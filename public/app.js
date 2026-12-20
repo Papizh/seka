@@ -65,9 +65,11 @@
   }
 
   // місце j із n: j=0 внизу, далі за годинниковою стрілкою (так іде хід)
+  // місце j із n: j=0 внизу, далі за годинниковою стрілкою; для 8–10 гравців овал ширший
   function seatPos(j, n) {
     const a = (90 + j * 360 / n) * Math.PI / 180;
-    return { x: 50 + 36 * Math.cos(a), y: 50 + 36 * Math.sin(a) };
+    const rx = n >= 8 ? 40 : 36, ry = n >= 8 ? 38 : 36;
+    return { x: 50 + rx * Math.cos(a), y: 50 + ry * Math.sin(a) };
   }
 
   function renderOpps() {
@@ -493,7 +495,7 @@
   function seatPickHTML() {
     const n = settings.bots + 1;
     if (settings.seat >= n) settings.seat = 0;
-    let h = '<div class="mini"><div class="mrim"></div>';
+    let h = '<div class="mini' + (n >= 8 ? ' many' : '') + '"><div class="mrim"></div>';
     for (let j = 0; j < n; j++) {
       const q = seatPos(j, n), me = j === settings.seat;
       h += '<button type="button" class="mseat" data-act="seat" data-val="' + j + '" aria-pressed="' + me + '" aria-label="Місце ' + (j + 1) + (me ? ' (ваше)' : '') +
@@ -533,7 +535,7 @@
       '<div class="fan" aria-hidden="true">' + backHTML(0) + backHTML(1) + backHTML(2) + '</div>' +
       '<h2>Сісти за стіл</h2>' +
       '<div class="opt-row"><h3>Ваше ім’я</h3><input id="pname" class="field" type="text" maxlength="14" placeholder="Ви" autocomplete="nickname" value="' + settings.name + '"></div>' +
-      '<div class="opt-row"><h3>Суперники-боти</h3>' + seg('bots', [1, 2, 3, 4, 5]) + '</div>' +
+      '<div class="opt-row"><h3>Суперники-боти</h3>' + seg('bots', [1, 2, 3, 4, 5, 6, 7, 8, 9]) + '</div>' +
       '<div class="opt-row"><h3>Ваше місце за столом</h3><div id="seatpick">' + seatPickHTML() + '</div></div>' +
       '<div class="opt-row"><h3>Стартові фішки</h3>' + seg('chips', [500, 1000, 2000, 5000]) + numIn('chips', 100, 'Або своя сума') + '</div>' +
       '<div class="opt-row"><h3>Базова ставка</h3>' + seg('ante', [10, 20, 50, 100]) + numIn('ante', 1, 'Або своя сума') + '</div>' +

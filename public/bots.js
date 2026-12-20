@@ -11,7 +11,10 @@
     { name: 'Грицько', tag: 'Азартний',   tight: 0.8,  aggr: 1.4, bluff: 0.12, dark: 0.22, open: 0.9, join: 0.45 },
     { name: 'Соломія', tag: 'Блеферка',   tight: 0.95, aggr: 1.2, bluff: 0.22, dark: 0.12, open: 0.8, join: 0.35 },
     { name: 'Данило',  tag: 'Хитрий',     tight: 1.1,  aggr: 0.9, bluff: 0.08, dark: 0.15, open: 1.1, join: 0.20 },
-    { name: 'Оксана',  tag: 'Напориста',  tight: 0.9,  aggr: 1.3, bluff: 0.10, dark: 0.10, open: 1.0, join: 0.30 }
+    { name: 'Оксана',  tag: 'Напориста',  tight: 0.9,  aggr: 1.3, bluff: 0.10, dark: 0.10, open: 1.0, join: 0.30 },
+    { name: 'Тарас',   tag: 'Спокійний',  tight: 1.15, aggr: 0.85, bluff: 0.04, dark: 0.05, open: 1.15, join: 0.15 },
+    { name: 'Ярина',   tag: 'Смілива',    tight: 0.85, aggr: 1.25, bluff: 0.15, dark: 0.18, open: 0.9, join: 0.40 },
+    { name: 'Богдан',  tag: 'Точний',     tight: 1.05, aggr: 1.05, bluff: 0.06, dark: 0.07, open: 1.05, join: 0.22 }
   ];
 
   function winProb(S, hand, nOpp, samples, tieShare) {
