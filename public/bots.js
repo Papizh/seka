@@ -45,9 +45,8 @@
 
     // Ще не дивився карти: піти (перетемнити) втемну чи подивитись. Повторно темнить рідше й лише поки це дешево
     if (leg.look) {
-      const again = p.acted;
-      const darkP = again ? per.dark * 0.45 : per.dark;
-      if (rng() < darkP && (!again || L <= p.chips * 0.2)) {
+      // втемну можна лише першим ходом (getLegal дає dark тільки тоді)
+      if (leg.dark && rng() < per.dark) {
         if (leg.check && rng() < 0.6) return { type: 'check' };
         if (leg.dark) {
           const extra = rng() < 0.5 ? A * Math.floor(rng() * 3) : 0;

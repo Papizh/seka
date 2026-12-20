@@ -15,6 +15,12 @@
 .controls .group .btn b { color: var(--bone); margin-left: 4px; }
 .stakes i { font-style: normal; }
 .stakes .sm { display: none; }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--brass); text-decoration: underline; cursor: pointer; }
+.ver { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+.changes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.changes h3 { margin: 0 0 4px; font-size: 14px; color: var(--bone); }
+.changes h3 small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.changes ul { margin: 0; padding-left: 18px; color: var(--bone); font-size: 14px; line-height: 1.45; }
 .menu-list { display: flex; flex-direction: column; gap: 8px; }
 .menu-list .btn { justify-content: center; width: 100%; }
 

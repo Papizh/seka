@@ -47,7 +47,7 @@
         session = { room: m.room, token: m.token }; store.set('seka-online', session);
         history.replaceState(null, '', '?room=' + m.room);
       } else if (m.t === 'state') {
-        V = m; ui.recvAt = Date.now(); render();
+        V = m; ui.recvAt = Date.now(); render(); checkVersion();
       } else if (m.t === 'error') {
         if (m.code === 'noroom') { session = null; store.set('seka-online', null); V = null; render(); }
         if (m.code === 'replaced') { stopped = true; setConn('Цей стіл відкрито в іншій вкладці. Оновіть сторінку, щоб грати тут.'); }
@@ -120,7 +120,7 @@
       '<div class="or">або</div>' +
       '<button class="btn' + (urlRoom ? '' : ' primary') + ' wide" data-act="create">Створити новий стіл</button>' +
       '</div>' +
-      '<p class="note small"><a href="solo.html">Потренуватися з ботами</a></p>' +
+      '<p class="note small"><a href="solo.html">Потренуватися з ботами</a></p>' + verLine() +
       '</section>';
     const f = urlRoom ? $('#hname') : null;
     if (f && !f.value) f.focus();
@@ -423,6 +423,7 @@
       h += '<button class="btn danger" data-act="fold">Пас</button>';
       if (leg.svara) h += '<button class="btn" data-act="svara">Запропонувати свару</button>';
       h += '<div class="hint">' + (leg.dark ? 'Втемну — від ' + leg.dark.min + ', наступний платить удвічі.'
+        : m.acted ? 'Втемну можна лише раз, на першому колі: відкрийте карти.'
         : g.dealer === V.me ? 'Ви здаєте: втемну не можна, відкрийте карти.' : 'Фішок замало для темної ставки: відкрийте карти.') + '</div>';
       return h;
     }
@@ -549,6 +550,7 @@
       case 'looks': return showLook();
       case 'felt': case 'back': look[a] = b.dataset.val; applyLook(); showLook(); if (V) render(); else renderHome(); return;
       case 'rules': return showRules();
+      case 'changes': return showChanges();
       case 'close': return closeModal();
     }
   });
@@ -577,6 +579,25 @@
     document.body.classList.toggle('log-open', open);
     const b = $('#logBtn');
     if (b) b.setAttribute('aria-pressed', String(open));
+  }
+
+  /* ---------- Версія ---------- */
+  const VER = window.SEKA_VERSION || { version: '', date: '', changes: [] };
+  const fmtDate = (d) => (d ? d.split('-').reverse().join('.') : '');
+  let verWarned = false;
+  function verLine() {
+    return VER.version ? '<p class="ver">Версія ' + VER.version + ' від ' + fmtDate(VER.date) + ' · <button type="button" class="linkbtn" data-act="changes">Що нового</button></p>' : '';
+  }
+  function showChanges() {
+    openModal('<h2>Що нового</h2><ol class="changes">' + VER.changes.map((c) =>
+      '<li><h3>Версія ' + c.v + '<small>' + fmtDate(c.date) + '</small></h3><ul>' + c.items.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul></li>').join('') +
+      '</ol><div class="actions"><button class="btn primary" data-act="close">Зрозуміло</button></div>');
+  }
+  // Сервер новіший (або старіший) за сторінку: просимо оновити, щоб правила збігалися
+  function checkVersion() {
+    if (verWarned || !V || !V.version || !VER.version || V.version === VER.version) return;
+    verWarned = true;
+    toast('Сервер уже на версії ' + V.version + ', а сторінка — ' + VER.version + '. Оновіть сторінку, щоб правила збігалися.');
   }
 
   /* ---------- Вікна ---------- */
@@ -620,6 +641,7 @@
       h += '<button class="btn" data-act="timers">Таймери</button>';
       h += '<button class="btn" data-act="endgame">Завершити гру і повернутися в лобі</button>';
     }
+    h += '<button class="btn" data-act="changes">Що нового · версія ' + VER.version + '</button>';
     h += '<button class="btn danger" data-act="leave">Вийти зі столу</button></div>';
     h += '<p class="note">Якщо встати посеред роздачі, ваші карти автоматично скинуться. Фішки, з якими ви встали, не зберігаються.</p>';
     openModal(h + '<div class="actions"><button class="btn primary" data-act="close">Назад</button></div>');
@@ -649,7 +671,7 @@
       '<tr><td>Два тузи (якщо господар увімкнув)</td><td>22</td></tr></table></div>' +
       '<div><h3>Торги</h3><ul>' +
       '<li>Усі вносять базову ставку. Хід іде за годинниковою стрілкою від гравця зліва від того, хто здає.</li>' +
-      '<li><b>Втемну</b>: поки не дивились карти, ставка не менша за ставку кола, наступний платить удвічі. Перетемнити можна на кожному ході, доки не подивились. Пропустити хід безкоштовно можна лише першим ходом, поки ніхто не поставив. Той, хто здає, втемну не грає.</li>' +
+      '<li><b>Втемну</b>: лише на першому колі, першим своїм ходом, і кожен тільки один раз. Ставка не менша за ставку кола, наступний платить удвічі (перетемнити — вдвічі більше). Пропустити хід безкоштовно можна лише першим ходом, поки ніхто не поставив. На наступному ході той, хто грав утемну, відкриває карти. Той, хто здає, втемну не грає.</li>' +
       '<li><b>Звірив</b>: після першого кола або коли лишилось двоє, звіряєте карти з гравцем справа. Карти бачите лише ви двоє. Менше — скидає. Порівну: двоє в грі — свара; більше — той, хто звіряв, відкладає карти з правом на свару.</li>' +
       '<li><b>Ва-банк</b>: не вистачає фішок — ставите все й показуєте карти всім. Найсильніші — забираєте свою частку банку; слабші — вибуваєте, доки не поповните фішки.</li>' +
       '<li><b>Свара</b>: банк лишається, карти роздаються заново; хто має рівні очки, грає безкоштовно, інші можуть вступити за половину банку. Свару можна запропонувати, коли лишилось двоє.</li></ul></div>' +
@@ -657,6 +679,7 @@
       '<li>Таймери налаштовує господар (кнопка «Таймер» угорі): час на хід, на рішення про свару і паузу між роздачами, зокрема «без ліміту». Не встигли — гра сама пропускає хід утемну (якщо можна) або пасує. Без ліміту господар може пропустити хід через «Меню».</li>' +
       '<li>Якщо зв’язок пропав, гра чекає вас кілька секунд, а потім пасує за вас. Повернутися можна за тим самим посиланням.</li>' +
       '<li>Хто сів посеред гри або поповнив фішки, грає з наступної роздачі.</li></ul></div>' +
+      verLine() +
       '<div class="actions"><button class="btn primary" data-act="close">Зрозуміло</button></div>');
   }
 

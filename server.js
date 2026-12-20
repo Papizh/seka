@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const E = require('./public/engine.js');
+const VERSION = require('./public/version.js').version;
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUB = path.join(__dirname, 'public');
@@ -25,7 +26,7 @@ const MIME = {
 const server = http.createServer((req, res) => {
   let p;
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { res.writeHead(400); return res.end(); }
-  if (p === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
+  if (p === '/health') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true, version: VERSION })); }
   if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(PUB, p));
   if (!file.startsWith(PUB + path.sep)) { res.writeHead(404); return res.end(); }
@@ -126,7 +127,7 @@ function viewFor(room, token) {
   const m = room.members.get(token);
   const seat = m && m.seat !== null ? m.seat : null;
   const v = {
-    t: 'state', room: room.code, me: seat, host: token === room.hostToken,
+    t: 'state', version: VERSION, room: room.code, me: seat, host: token === room.hostToken,
     phase: room.S ? 'game' : 'lobby', settings: room.settings,
     seats: room.seats.map((tk) => {
       if (!tk) return null;
@@ -574,7 +575,7 @@ function shutdown() {
 function start(port) {
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
-  server.listen(port || PORT, () => console.log('Сека онлайн працює на порту ' + (port || PORT)));
+  server.listen(port || PORT, () => console.log('Сека онлайн ' + VERSION + ' працює на порту ' + (port || PORT)));
 }
 
 if (require.main === module) start();
