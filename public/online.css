@@ -1,0 +1,79 @@
+/* Онлайн: вхід, лобі, таймер, зв'язок */
+.sheet-like {
+  width: 100%; max-width: 560px; margin: 8px auto 0;
+  background: var(--sheet); border: 1px solid var(--line); border-radius: 20px;
+  padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 16px;
+}
+.sheet-like h2 { font-family: var(--display); font-weight: 400; font-size: 34px; color: var(--bone); margin: 0; text-align: center; }
+.sheet-like h3 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 6px; }
+.sheet-like p { margin: 0; }
+.home .note { text-align: center; }
+.home-actions { display: flex; flex-direction: column; gap: 12px; }
+.home-actions .row { display: flex; gap: 8px; }
+.home-actions .row .field { flex: 1; min-width: 0; }
+.field.code { text-transform: uppercase; letter-spacing: .3em; font-weight: 700; font-size: 18px; text-align: center; }
+.or { text-align: center; color: var(--muted); font-size: 13px; position: relative; }
+.or::before, .or::after { content: ''; position: absolute; top: 50%; width: 38%; height: 1px; background: var(--line); }
+.or::before { left: 0; } .or::after { right: 0; }
+.btn.wide { width: 100%; justify-content: center; padding: 12px; }
+.note.small { font-size: 12.5px; }
+.note.center { text-align: center; }
+.note a { color: var(--brass); }
+
+.lcode { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.lcode span { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.lcode b { font-family: var(--display); font-weight: 400; font-size: 44px; letter-spacing: .14em; color: var(--brass); line-height: 1; }
+.lobby .note { text-align: center; }
+.mini.big { max-width: 440px; height: 250px; margin: 0 auto; }
+.mini.big .mseat { width: 86px; height: 52px; border-radius: 14px; font-size: 13px; }
+.mseat.taken { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: var(--bone); border-color: rgba(233, 226, 207, .3); padding: 2px 4px; }
+.mseat.taken b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.mseat.taken small { color: var(--muted); font-size: 10.5px; }
+.mseat.mine { border-color: var(--brass); box-shadow: 0 0 0 2px rgba(219, 167, 63, .35); }
+.mseat.mine small { color: var(--brass); }
+.mseat.off { opacity: .55; }
+.lobby .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; align-items: center; }
+
+.code-chip b { letter-spacing: .12em; margin-left: 6px; color: var(--brass); }
+.conn {
+  background: rgba(195, 64, 42, .18); border: 1px solid rgba(195, 64, 42, .5); color: #f6c3b8;
+  border-radius: 12px; padding: 8px 12px; text-align: center; font-size: 14px;
+}
+.conn[hidden] { display: none; }
+.toast {
+  position: fixed; left: 50%; bottom: 22px; translate: -50% 0; z-index: 60; max-width: min(92vw, 520px);
+  background: #1b1410; color: var(--bone); border: 1px solid var(--brass); border-radius: 12px;
+  padding: 10px 16px; font-size: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); text-align: center;
+}
+.toast[hidden] { display: none; }
+
+/* Порожнє місце за столом */
+.opps .seat.empty {
+  width: 120px; min-height: 0; padding: 10px; text-align: center; font-size: 13px; color: var(--muted);
+  background: rgba(0, 0, 0, .18); border: 1px dashed var(--line); border-radius: 14px; display: block;
+}
+.opps button.seat.empty { cursor: pointer; color: var(--brass); border-color: rgba(219, 167, 63, .5); font-weight: 600; font-family: inherit; }
+.badge.off { color: #f6c3b8; background: rgba(195, 64, 42, .22); }
+.cd { font-variant-numeric: tabular-nums; color: var(--brass); font-weight: 600; white-space: nowrap; }
+
+.tbar { width: 100%; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.tbar i { display: block; height: 100%; width: 100%; background: var(--brass); transition: width .25s linear; }
+.extras { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; width: 100%; }
+.extras .btn.ghost { font-size: 13px; padding: 6px 12px; opacity: .8; }
+.menu { display: flex; flex-direction: column; gap: 8px; }
+.menu .btn { justify-content: center; }
+
+@media (max-width: 760px) {
+  .sheet-like { padding: 16px 14px; border-radius: 16px; }
+  .lcode b { font-size: 36px; }
+  .mini.big { height: 220px; }
+  .mini.big .mseat { width: 74px; height: 46px; font-size: 12px; }
+  .opps .seat.empty { width: 82px; padding: 6px; font-size: 11px; position: absolute; translate: -50% -50%; }
+  .top .brand span { display: none; }
+  .code-chip { padding: 6px 10px; }
+}
+@media (min-width: 1001px) {
+  .me .extras { grid-column: 1 / -1; }
+}
+
+#lsettings, #timersBox { display: flex; flex-direction: column; gap: 16px; }

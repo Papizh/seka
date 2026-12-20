@@ -1,0 +1,11 @@
+{
+  "name": "Сека онлайн",
+  "short_name": "Сека",
+  "description": "Сека (Тринька) онлайн з друзями",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#081c19",
+  "theme_color": "#0b2421",
+  "lang": "uk",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

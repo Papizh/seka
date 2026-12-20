@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Сека онлайн</title>
+<meta name="description" content="Сека (Тринька) онлайн з друзями: створіть стіл, надішліть код і грайте з різних телефонів.">
+<meta name="theme-color" content="#0b2421">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Oranienbaum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="online.css">
+<link rel="stylesheet" href="mobile.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <h1>Сека</h1>
+      <span>онлайн з друзями</span>
+    </div>
+    <div class="top-actions" id="topActions">
+      <button class="btn ghost" data-act="looks">Вигляд</button>
+      <button class="btn ghost" data-act="rules">Правила</button>
+    </div>
+  </header>
+  <div id="conn" class="conn" hidden></div>
+  <main id="screen"></main>
+</div>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="engine.js"></script>
+<script src="config.js"></script>
+<script src="online.js"></script>
+</body>
+</html>

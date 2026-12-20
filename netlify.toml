@@ -1,0 +1,4 @@
+# Netlify: статичні файли гри з папки public, сервер гри — netlify/server/index.mjs (Netlify Server)
+[build]
+  publish = "public"
+  command = "npm install"

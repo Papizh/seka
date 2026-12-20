@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Сека з ботами</title>
+<meta name="claude:search" content="Карткова гра «Сека» (Тринька) українською: три карти кожному, два джокери, торги, гра втемну, розкриття і свара. Ви граєте проти ботів із різними характерами за зеленим столом. Також відома як Seka, Тринька, Свара.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Oranienbaum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="mobile.css">
+</head>
+<body class="in-game">
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <h1>Сека</h1>
+      <span>тринька · три карти · два джокери</span>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost hide-m" id="anteBtn" data-act="ante" disabled>Ставка</button>
+      <button class="btn ghost hide-m" data-act="looks">Вигляд</button>
+      <button class="btn ghost hide-m" data-act="rules">Правила</button>
+      <button class="btn ghost hide-m" data-act="new">Нова гра</button>
+      <a class="btn ghost hide-m" href="./">Онлайн</a>
+      <button class="icon-btn only-m" id="logBtn" data-act="logopen" aria-label="Журнал ходів" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"></path><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle></svg></button>
+      <button class="icon-btn only-m" data-act="menu" aria-label="Меню: ставка, вигляд, правила, нова гра"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="table" aria-label="Стіл">
+      <div class="stage">
+        <div class="rim" aria-hidden="true"></div>
+        <div id="opps" class="opps"></div>
+        <div id="center" class="center"></div>
+      </div>
+      <div id="msg" class="msg" aria-live="polite"></div>
+      <div id="me" class="me"></div>
+    </section>
+    <aside class="log" aria-label="Хід гри">
+      <div class="log-head"><h2>Хід гри</h2><button class="icon-btn only-m" data-act="logclose" aria-label="Закрити журнал"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+      <ol id="log"></ol>
+    </aside>
+  </main>
+</div>
+<div id="modal" class="modal" hidden></div>
+
+<script src="engine.js"></script>
+<script src="bots.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
