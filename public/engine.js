@@ -114,7 +114,7 @@
       pot: 0, level: cfg.ante, raised: false,
       dealer: 0,
       turn: 0, phase: 'betting', handNo: 0, dealNo: 0,
-      log: [], result: null, svara: null, reveal: []
+      log: [], result: null, svara: null, reveal: [], opened: [], endShown: []
     };
     const seated = S.players.filter((p) => !p.empty);
     S.dealer = seated[Math.floor(rng() * seated.length)].id;
@@ -178,6 +178,8 @@
     S.result = null;
     S.svara = null;
     S.reveal = [];
+    S.endShown = [];
+    S.opened = []; // чиї карти відкривали у звірці чи ва-банку: після роздачі їх бачать усі
     S.turn = nextIn(S, S.dealer);
     beginTurn(S);
   }
@@ -338,7 +340,9 @@
         S.compare = { from: p.id, to: -1, loser: -1, tie: false, hum, allIn: true };
         let txt = p.name + ' ' + verb(p, 'іде', 'йдете') + ' ва-банк' + (paid ? ' (' + paid + ')' : ', фішок більше немає,') + ' і ' + verb(p, 'показує', 'показуєте') +
           ' карти всім: ' + ep.label + ' ' + ep.points + '.';
+        markOpened(S, [p.id]);
         if (ep.strength > best) {
+          markOpened(S, others.map((q) => q.id));
           others.forEach((q) => { q.folded = true; q.outBy = 'compare'; q.last = 'скинув'; });
           txt += ' Ні в кого немає більше.';
           log(S, txt, 'open');
@@ -347,6 +351,7 @@
           return true;
         }
         if (ep.strength === best) {
+          markOpened(S, others.filter((q) => S.evals[q.id].strength === best).map((q) => q.id));
           if (others.length === 1) {
             txt += ' Порівну!';
             log(S, txt, 'svara');
@@ -361,6 +366,7 @@
         p.folded = true; p.outBy = 'compare'; p.last = 'вибув';
         const beat = others.filter((q) => S.evals[q.id].strength > ep.strength);
         S.compare.beat = beat.map((q) => q.id);
+        markOpened(S, S.compare.beat);
         txt += ' Сильніші карти: ' + beat.map((q) => q.name + (p.human ? ' (' + S.evals[q.id].label + ' ' + S.evals[q.id].points + ')' : '')).join(', ') +
           '. ' + p.name + ' ' + verb(p, 'вибуває', 'вибуваєте') + ', гра триває без ' + (you(p) ? 'вас' : 'нього') + '.';
         log(S, txt, 'fold');
@@ -376,6 +382,7 @@
         const ea = evaluate(p.hand, { twoAces: S.twoAces });
         const eb = evaluate(t.hand, { twoAces: S.twoAces });
         S.evals = {}; S.evals[p.id] = ea; S.evals[t.id] = eb;
+        markOpened(S, [p.id, t.id]);
         const hum = p.human || t.human;
         let txt = p.name + ' ' + verb(p, 'звіряє', 'звіряєте') + ' карти з гравцем ' + t.name + ' (' + paid + ').';
         if (hum) txt += ' ' + p.name + ': ' + ea.label + ' ' + ea.points + '. ' + t.name + ': ' + eb.label + ' ' + eb.points + '.';
@@ -458,6 +465,25 @@
     return amount;
   }
 
+  function markOpened(S, ids) {
+    S.opened = S.opened || [];
+    ids.forEach((id) => { if (!S.opened.includes(id)) S.opened.push(id); });
+  }
+
+  const cardText = (c) => LABEL[c.r] + c.s;
+
+  // Роздача скінчилася: карти, які відкривали у звірках і ва-банку, тепер бачать усі.
+  // except: хто в сварі за згодою (вони домовилися карти не показувати).
+  function openAtEnd(S, except) {
+    const ids = (S.opened || []).filter((id) => !(except || []).includes(id) && S.players[id].hand.length === 3);
+    S.endShown = ids;
+    if (!ids.length) return;
+    log(S, 'Карти зі звірок: ' + ids.map((id) => {
+      const q = S.players[id], e = evaluate(q.hand, { twoAces: S.twoAces });
+      return q.name + ' — ' + q.hand.map(cardText).join(' ') + ' (' + e.label.toLowerCase() + ', ' + e.points + ')';
+    }).join('; ') + '.', 'open');
+  }
+
   function winByFold(S, w, viaCompare) {
     // Хтось раніше відклав карти з такою самою рукою, як у переможця: свара
     const ew = evaluate(w.hand, { twoAces: S.twoAces });
@@ -472,6 +498,7 @@
     if (!viaCompare) S.evals = {};
     S.phase = 'handover';
     log(S, w.name + ' ' + verb(w, 'забирає', 'забираєте') + ' банк ' + amount + (viaCompare ? ': виграно звірку.' : ': решта спасували.'), 'win');
+    openAtEnd(S);
   }
 
   /* ---------- Свара ---------- */
@@ -488,6 +515,7 @@
     S.phase = 'svara';
     log(S, 'Свара' + (tied.length > 2 ? ' на ' + tied.length : '') + ': ' + tied.map((id) => S.players[id].name).join(', ') +
       (S.multi ? '' : ' (по ' + ev.points + ')') + '. Банк ' + S.pot + ' лишається на столі, решта може вступити за ' + S.svara.cost + '.', 'svara');
+    openAtEnd(S);
   }
 
   function svaraCandidates(S) {
@@ -553,6 +581,7 @@
     S.svara = { tied, joined: [], passed: [], cost: Math.floor(S.pot / 2) };
     S.phase = 'svara';
     log(S, t.name + ' ' + verb(t, 'погоджується', 'погоджуєтесь') + ' на свару. Карти не звіряють, банк ' + S.pot + ' лишається на столі.', 'svara');
+    openAtEnd(S, tied);
     return true;
   }
 

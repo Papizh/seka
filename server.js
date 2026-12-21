@@ -120,6 +120,11 @@ function updateVis(room) {
     t.forEach((a) => t.forEach((b) => V.sees[a].add(b)));
     addLog(room, 'Свара: у всіх, хто грає безкоштовно, по ' + S.result.points + '.', 'svara', t);
   }
+  // роздача скінчилася: карти зі звірок і ва-банку бачать усі за столом і глядачі
+  if ((S.phase === 'handover' || S.phase === 'svara') && (S.endShown || []).length && !V.end) {
+    V.end = true;
+    S.endShown.forEach((id) => { for (let i = 0; i < SEATS; i++) V.sees[i].add(id); });
+  }
 }
 
 /* ---------- Стан для кожного гравця окремо ---------- */

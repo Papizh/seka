@@ -12,6 +12,7 @@
     { id: 'wine', name: 'Бордова', a: '#55202f', b: '#260c15' }, { id: 'graphite', name: 'Графіт', a: '#383b40', b: '#17181a' },
     { id: 'violet', name: 'Фіолетова', a: '#43306e', b: '#1c1232' }, { id: 'brown', name: 'Коричнева', a: '#573d26', b: '#271a0f' }
   ];
+  const THEMES = [['dark', 'Темна'], ['light', 'Світла']];
   const BACKS = [['plaid', 'Клітка'], ['blue', 'Синя'], ['red', 'Червона'], ['green', 'Зелена'], ['night', 'Нічна'], ['lattice', 'Ромби']];
   const look = { felt: 'green', back: 'plaid' };
   const store = {
@@ -21,7 +22,14 @@
   Object.assign(look, store.get('seka-look', {}));
   if (!FELTS.some((f) => f.id === look.felt)) look.felt = 'green';
   if (!BACKS.some((b) => b[0] === look.back)) look.back = 'plaid';
-  function applyLook() { document.documentElement.dataset.felt = look.felt; store.set('seka-look', look); }
+  if (!THEMES.some((t) => t[0] === look.theme)) look.theme = 'dark';
+  function applyLook() {
+    document.documentElement.dataset.felt = look.felt;
+    document.documentElement.dataset.theme = look.theme;
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = look.theme === 'light' ? '#f1eadc' : '#0b2421';
+    store.set('seka-look', look);
+  }
   applyLook();
 
   /* ---------- Стан ---------- */
@@ -559,7 +567,7 @@
         return render();
       }
       case 'looks': return showLook();
-      case 'felt': case 'back': look[a] = b.dataset.val; applyLook(); showLook(); if (V) render(); else renderHome(); return;
+      case 'felt': case 'back': case 'theme': look[a] = b.dataset.val; applyLook(); showLook(); if (V) render(); else renderHome(); return;
       case 'rules': return showRules();
       case 'changes': return showChanges();
       case 'close': return closeModal();
@@ -660,6 +668,8 @@
 
   function showLook() {
     openModal('<h2>Вигляд</h2>' +
+      '<div class="opt-row"><h3>Тема</h3><div class="seg">' + THEMES.map((t) =>
+        '<button type="button" data-act="theme" data-val="' + t[0] + '" aria-pressed="' + (look.theme === t[0]) + '">' + t[1] + '</button>').join('') + '</div></div>' +
       '<div class="opt-row"><h3>Колір кімнати</h3><div class="swatches">' + FELTS.map((f) =>
         '<button type="button" class="sw" data-act="felt" data-val="' + f.id + '" aria-pressed="' + (look.felt === f.id) + '"><i style="background:radial-gradient(circle at 40% 35%,' + f.a + ',' + f.b + ')"></i>' + f.name + '</button>').join('') + '</div></div>' +
       '<div class="opt-row"><h3>Сорочка карт</h3><div class="swatches">' + BACKS.map((b) =>

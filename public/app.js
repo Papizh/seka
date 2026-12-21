@@ -11,15 +11,20 @@
     { id: 'wine', name: 'Бордова', a: '#55202f', b: '#260c15' }, { id: 'graphite', name: 'Графіт', a: '#383b40', b: '#17181a' },
     { id: 'violet', name: 'Фіолетова', a: '#43306e', b: '#1c1232' }, { id: 'brown', name: 'Коричнева', a: '#573d26', b: '#271a0f' }
   ];
+  const THEMES = [['dark', 'Темна'], ['light', 'Світла']];
   const BACKS = [['plaid', 'Клітка'], ['blue', 'Синя'], ['red', 'Червона'], ['green', 'Зелена'], ['night', 'Нічна'], ['lattice', 'Ромби']];
-  const look = { felt: 'green', back: 'plaid' };
+  const look = { felt: 'green', back: 'plaid', theme: 'dark' };
   try {
     const l = JSON.parse(localStorage.getItem('seka-look') || '{}');
     if (FELTS.some((f) => f.id === l.felt)) look.felt = l.felt;
     if (BACKS.some((b) => b[0] === l.back)) look.back = l.back;
+    if (THEMES.some((t) => t[0] === l.theme)) look.theme = l.theme;
   } catch (e) { /* без збереження */ }
   function applyLook() {
     document.documentElement.dataset.felt = look.felt;
+    document.documentElement.dataset.theme = look.theme;
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = look.theme === 'light' ? '#f1eadc' : '#0b2421';
     try { localStorage.setItem('seka-look', JSON.stringify(look)); } catch (e) { /* без збереження */ }
   }
   applyLook();
@@ -53,7 +58,7 @@
     // «Темний» дивиться карти сам на наступному ході: тоді відкриваємо всі
     if (S.players[H].looked && !ui.shown.some(Boolean)) ui.shown = [true, true, true];
     const fk = S.dealNo + ':' + S.phase;
-    if ((S.phase === 'handover' || S.phase === 'svara') && S.reveal.length && ui.flipKey !== fk) {
+    if ((S.phase === 'handover' || S.phase === 'svara') && (S.reveal.length || (S.endShown || []).length) && ui.flipKey !== fk) {
       ui.flipKey = fk; ui.flipAnim = true;
     }
     renderOpps(); renderCenter(); renderMe(); renderLog();
@@ -86,12 +91,15 @@
     const cmp = !!(c && !p.human && (c.allIn
       ? c.from === p.id || (c.from === H && (c.beat || []).includes(p.id))
       : c.hum && (c.from === p.id || c.to === p.id)));
-    const shown = S.reveal.includes(p.id) || cmp;
+    // після роздачі всі бачать карти тих, кого звіряли (або хто йшов ва-банк)
+    const endOpen = !p.human && (S.phase === 'handover' || S.phase === 'svara') && (S.endShown || []).includes(p.id);
+    const shown = S.reveal.includes(p.id) || cmp || endOpen;
     const winner = S.result && S.result.winners && S.result.winners.includes(p.id);
     let cards = '', res = '';
-    if (p.inHand && (!p.folded || cmp) && (!p.human || shown)) {
+    if (p.inHand && (!p.folded || cmp || endOpen) && (!p.human || shown)) {
       cards = p.hand.map((c, i) => (shown ? cardHTML(c, i) : backHTML(i))).join('');
-      if (shown && S.evals && S.evals[p.id]) res = '<div class="res">' + S.evals[p.id].label + ' · ' + S.evals[p.id].points + '</div>';
+      const ev = (S.evals && S.evals[p.id]) || (endOpen ? E.evaluate(p.hand, { twoAces: S.twoAces }) : null);
+      if (shown && ev) res = '<div class="res">' + ev.label + ' · ' + ev.points + '</div>';
     }
     let badge = '';
     if (winner && S.result.amount) badge = '<span class="badge win">+' + S.result.amount + '</span>';
@@ -106,7 +114,7 @@
     if (S.phase === 'betting' && S.turn === p.id) cls.push('turn');
     if (winner) cls.push('win');
     if (shown) cls.push('shown');
-    if (cmp) cls.push('cmp');
+    if (cmp || endOpen) cls.push('cmp');
     if (p.human) cls.push('mine');
     if (ui.dealAnim && p.inHand) cls.push('deal');
     if (ui.flipAnim && shown) cls.push('flip');
@@ -415,7 +423,7 @@
       case 'saccept': return answerOffer(true);
       case 'sdecline': return answerOffer(false);
       case 'looks': return showLook();
-      case 'felt': case 'back': {
+      case 'felt': case 'back': case 'theme': {
         look[a] = b.dataset.val; applyLook(); showLook(); if (S) render(); return;
       }
       case 'ante': return showAnte();
@@ -547,6 +555,8 @@
   function showLook() {
     openModal(
       '<h2>Вигляд</h2>' +
+      '<div class="opt-row"><h3>Тема</h3><div class="seg">' + THEMES.map((t) =>
+        '<button type="button" data-act="theme" data-val="' + t[0] + '" aria-pressed="' + (look.theme === t[0]) + '">' + t[1] + '</button>').join('') + '</div></div>' +
       '<div class="opt-row"><h3>Колір кімнати</h3><div class="swatches">' + FELTS.map((f) =>
         '<button type="button" class="sw" data-act="felt" data-val="' + f.id + '" aria-pressed="' + (look.felt === f.id) + '"><i style="background:radial-gradient(circle at 40% 35%,' + f.a + ',' + f.b + ')"></i>' + f.name + '</button>').join('') + '</div></div>' +
       '<div class="opt-row"><h3>Сорочка карт</h3><div class="swatches">' + BACKS.map((b) =>

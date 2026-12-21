@@ -179,3 +179,67 @@
 @media (min-width: 761px) {
   .opps.n8 .seat .dlr, .opps.n9 .seat .dlr, .opps.n10 .seat .dlr { position: absolute; top: -9px; right: 8px; margin: 0; font-size: 9px; padding: 0 6px; z-index: 2; }
 }
+
+/* ---------- Світла тема: світла кімната й панелі, сукно на столі лишається кольоровим ---------- */
+html[data-theme="light"]:root {
+  --chalk: #2a241d; --bone: #201a13; --bone-dim: #5a5144; --muted: #6b655a;
+  --line: rgba(42, 34, 24, .16);
+  --room1: #faf6ed; --room2: #f1eadc; --room3: #e8dfcc;
+  --sheet: #fbf8f1; --seatbg: rgba(255, 253, 248, .96);
+  --brass-ink: #7f5a10;
+  color-scheme: light;
+}
+/* сукно трохи світліше, ніж у темній темі */
+html[data-theme="light"]:root, html[data-theme="light"][data-felt="green"]:root { --felt: #1e5c4e; --felt-lift: #2b7a67; --felt-deep: #143f36; }
+html[data-theme="light"][data-felt="blue"]:root { --felt: #1f4c82; --felt-lift: #2c64a6; --felt-deep: #163961; }
+html[data-theme="light"][data-felt="wine"]:root { --felt: #702638; --felt-lift: #8c3449; --felt-deep: #521b29; }
+html[data-theme="light"][data-felt="graphite"]:root { --felt: #44484f; --felt-lift: #5a5f67; --felt-deep: #31343a; }
+html[data-theme="light"][data-felt="violet"]:root { --felt: #4f3c82; --felt-lift: #6650a0; --felt-deep: #3a2c61; }
+html[data-theme="light"][data-felt="brown"]:root { --felt: #6a4a2c; --felt-lift: #85603b; --felt-deep: #4e361f; }
+/* те, що лежить на сукні (банк, ставки, підказка), лишається світлим */
+html[data-theme="light"] .stage .center, html[data-theme="light"] .rim {
+  --chalk: #f1ebdc; --bone: #f6efdd; --bone-dim: #e2d8bf; --muted: #d3e0da; --line: rgba(241, 235, 220, .22);
+  color: var(--chalk);
+}
+html[data-theme="light"] body { background: #ece5d6; }
+html[data-theme="light"] .table { box-shadow: inset 0 0 0 1px rgba(42, 34, 24, .06), inset 0 0 60px rgba(120, 90, 40, .1); }
+html[data-theme="light"] .btn { background: #fffdf9; }
+html[data-theme="light"] .btn:hover:not(:disabled) { background: #f3ecdf; }
+html[data-theme="light"] .btn.primary { background: var(--brass); }
+html[data-theme="light"] .btn.primary:hover:not(:disabled) { background: #e8b84f; }
+html[data-theme="light"] .btn.danger { color: #b0372a; border-color: rgba(176, 55, 42, .45); }
+html[data-theme="light"] .seg button { background: #fffdf9; }
+html[data-theme="light"] .seg button[aria-pressed="true"] { background: var(--brass); }
+html[data-theme="light"] .field, html[data-theme="light"] input.field { background: #fffdf9; }
+html[data-theme="light"] .log { background: rgba(255, 255, 255, .6); }
+html[data-theme="light"] .log li.win { color: #7a560f; }
+html[data-theme="light"] .log li.svara { color: #a5382a; }
+html[data-theme="light"] .me { background: rgba(255, 255, 255, .72); }
+html[data-theme="light"] .group { background: rgba(42, 34, 24, .05); }
+html[data-theme="light"] .badge { background: rgba(42, 34, 24, .07); }
+html[data-theme="light"] .badge.dark { color: #3c4c99; background: rgba(90, 110, 190, .15); }
+html[data-theme="light"] .badge.think, html[data-theme="light"] .opps .seat.mine .tag, html[data-theme="light"] .trow .tl,
+html[data-theme="light"] .linkbtn, html[data-theme="light"] .note a, html[data-theme="light"] .lcode b, html[data-theme="light"] .mseat.mine small,
+html[data-theme="light"] .code-chip b, html[data-theme="light"] .seat .cd, html[data-theme="light"] .icon-btn[aria-pressed="true"] { color: var(--brass-ink); }
+html[data-theme="light"] .badge.win, html[data-theme="light"] .seat .rt { color: #231705; }
+html[data-theme="light"] .seat .res, html[data-theme="light"] .me .combo, html[data-theme="light"] .sheet td:last-child,
+html[data-theme="light"] .msg.win { color: #7a560f; }
+html[data-theme="light"] .msg.svara { color: #a5382a; }
+html[data-theme="light"] .opps .seat.turn { background: #fff2d3; }
+/* спасовані місця: фон суцільний (щоб край столу не просвічував), приглушений лише вміст */
+html[data-theme="light"] .opps .seat.folded, html[data-theme="light"] .opps .seat.out { opacity: 1; background: #f3eee4; }
+html[data-theme="light"] .opps .seat.folded > *, html[data-theme="light"] .opps .seat.out > * { opacity: .55; }
+html[data-theme="light"] .opps .seat.folded.cmp > * { opacity: .92; }
+html[data-theme="light"] .opps .seat { box-shadow: 0 4px 14px rgba(20, 14, 6, .22); }
+html[data-theme="light"] .modal { background: rgba(45, 36, 22, .42); }
+html[data-theme="light"] .controls .group { border-color: var(--line); }
+html[data-theme="light"] .controls .group .btn.small { background: rgba(42, 34, 24, .05); }
+html[data-theme="light"] .toast { background: #fffaf0; color: #2a241d; box-shadow: 0 10px 30px rgba(40, 30, 10, .2); }
+html[data-theme="light"] .conn { color: #9c2f22; background: rgba(195, 64, 42, .1); }
+html[data-theme="light"] .badge.off { color: #9c2f22; background: rgba(195, 64, 42, .12); }
+html[data-theme="light"] .tbar { background: rgba(42, 34, 24, .1); }
+html[data-theme="light"] .mseat.taken { border-color: var(--line); }
+@media (max-width: 760px) {
+  html[data-theme="light"] body.in-game .me { background: var(--sheet); }
+  html[data-theme="light"] body.in-game .log { background: var(--sheet); border-top-color: var(--line); box-shadow: 0 -14px 34px rgba(40, 30, 10, .22); }
+}

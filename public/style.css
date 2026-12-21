@@ -6,6 +6,7 @@
   --felt-lift: #14403a;
   --ink: #17120e;
   --bone: #f2e9d3;
+  --face: #f2e9d3; /* лице карти: однакове в обох темах */
   --bone-dim: #d9cdb0;
   --brass: #dba73f;
   --brass-deep: #8a6212;
@@ -191,7 +192,7 @@ h1, h2, h3, p { margin: 0; }
   aspect-ratio: 5 / 7;
   flex: none;
   border-radius: calc(var(--w) * .09);
-  background: var(--bone);
+  background: var(--face);
   color: var(--ink);
   position: relative;
   box-shadow: 0 2px 0 rgba(0, 0, 0, .25), 0 8px 16px rgba(0, 0, 0, .3);
@@ -315,7 +316,7 @@ h1, h2, h3, p { margin: 0; }
 .badge.win { background: var(--brass); color: #231705; letter-spacing: .02em; }
 .dlr {
   display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px;
-  border-radius: 50%; background: var(--bone); color: var(--ink); font-size: 11px; font-weight: 800;
+  border-radius: 50%; background: var(--face); color: var(--ink); font-size: 11px; font-weight: 800;
   vertical-align: 1px; box-shadow: 0 1px 0 rgba(0, 0, 0, .35);
 }
 .seat .chips::before, .me .chips::before {

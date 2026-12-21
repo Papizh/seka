@@ -31,8 +31,19 @@ async function until(fn, ms = 8000, what = '') {
   while (!fn()) { if (Date.now() - t0 > ms) throw new Error('Не дочекались: ' + what); await sleep(5); }
 }
 
+// Після роздачі карти зі звірок бачать усі: має бути рядок «Карти зі звірок» саме цієї роздачі з цим гравцем
+function endShown(v, g, p) {
+  if (g.phase !== 'handover' && g.phase !== 'svara') return false;
+  const log = v.log || [];
+  let start = -1;
+  log.forEach((l, i) => { if (/^(Роздача №|Розіграш свари)/.test(l.t)) start = i; });
+  const ok = log.slice(start + 1).some((l) => l.t.startsWith('Карти зі звірок') && l.t.includes(p.name + ' —'));
+  if (ok) stats.endShown++;
+  return ok;
+}
+
 // Таємність: чужі карти видно лише після звірки з вами, ва-банку чи свари на рівних
-const stats = { views: 0, ownHidden: 0, otherShown: 0 };
+const stats = { views: 0, ownHidden: 0, otherShown: 0, endShown: 0 };
 function check(c) {
   const v = c.state, g = v.game;
   if (!g) return;
@@ -44,7 +55,7 @@ function check(c) {
     const cmp = g.compare;
     const ok = (cmp && (cmp.allIn ? cmp.from === p.id || cmp.from === v.me : (cmp.from === v.me || cmp.to === v.me) && (cmp.from === p.id || cmp.to === p.id))) ||
       (g.result && g.result.tied && g.result.tied.includes(v.me) && g.result.tied.includes(p.id)) ||
-      (cmp && cmp.allIn && cmp.from === v.me);
+      (cmp && cmp.allIn && cmp.from === v.me) || endShown(v, g, p);
     // чужа рука в цій роздачі має бути пояснена звіркою; після нової звірки старі видимі руки лишаються видимими
     if (!ok && !c.seenOk) c.seenOk = new Set();
     if (!ok && !(c.seenOk.has(g.dealNo + ':' + p.id))) {
