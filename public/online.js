@@ -398,7 +398,23 @@
     return h + '</div>';
   }
 
-  function controlsHTML() {
+  // Ви програли звірку (або ва-банк): карти того, хто переграв, і обидві комбінації
+  function duelHTML() {
+    const g = V.game, m = me(), lt = g.lostTo;
+    if (!lt || !m || !m.inHand) return '';
+    const w = g.players[lt.id];
+    if (!w || !w.hand || !w.ev) return '';
+    const head = lt.how === 'tie' ? 'Порівну з гравцем ' + esc(w.name) + ': ваші карти відкладено'
+      : lt.how === 'allin' ? (m.allIn ? 'Ва-банк: сильніші карти в гравця ' + esc(w.name) : 'Ва-банк гравця ' + esc(w.name) + ' сильніший')
+      : 'Звірку виграв гравець ' + esc(w.name);
+    return '<div class="duel"><div class="duel-cards">' + w.hand.map((c, i) => cardHTML(c, i)).join('') + '</div>' +
+      '<div class="duel-t"><b>' + head + '</b><span class="win">' + esc(w.name) + ': ' + esc(w.ev.label) + ' · ' + w.ev.points + '</span>' +
+      (m.ev ? '<span>У вас: ' + esc(m.ev.label) + ' · ' + m.ev.points + '</span>' : '') + '</div></div>';
+  }
+
+  function controlsHTML() { return duelHTML() + controlsInner(); }
+
+  function controlsInner() {
     const g = V.game, m = me();
     if (g.phase === 'handover') {
       const ready = g.ready.includes(V.me);

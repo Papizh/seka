@@ -89,14 +89,18 @@
     const c = S.compare;
     // звірка: карти видно, якщо звіряли вас або ви; ва-банк показує карти всім, а того, хто його побив, бачить сам ва-банкіст
     const cmp = !!(c && !p.human && (c.allIn
-      ? c.from === p.id || (c.from === H && (c.beat || []).includes(p.id))
+      ? c.from === p.id || (c.from === H && ((c.beat || []).includes(p.id) || (c.equal || []).includes(p.id)))
       : c.hum && (c.from === p.id || c.to === p.id)));
+    // хто кого переграв у звірці з вами: ці карти лишаються відкритими до кінця роздачі
+    const meP = S.players[H];
+    const duel = !p.human && meP.inHand && p.inHand &&
+      ((meP.lostTo && meP.lostTo.id === p.id) || (p.lostTo && p.lostTo.id === H && p.lostTo.how !== 'allin'));
     // після роздачі всі бачать карти тих, кого звіряли (або хто йшов ва-банк)
     const endOpen = !p.human && (S.phase === 'handover' || S.phase === 'svara') && (S.endShown || []).includes(p.id);
-    const shown = S.reveal.includes(p.id) || cmp || endOpen;
+    const shown = S.reveal.includes(p.id) || cmp || endOpen || duel;
     const winner = S.result && S.result.winners && S.result.winners.includes(p.id);
     let cards = '', res = '';
-    if (p.inHand && (!p.folded || cmp || endOpen) && (!p.human || shown)) {
+    if (p.inHand && (!p.folded || cmp || endOpen || duel) && (!p.human || shown)) {
       cards = p.hand.map((c, i) => (shown ? cardHTML(c, i) : backHTML(i))).join('');
       const ev = (S.evals && S.evals[p.id]) || (endOpen ? E.evaluate(p.hand, { twoAces: S.twoAces }) : null);
       if (shown && ev) res = '<div class="res">' + ev.label + ' · ' + ev.points + '</div>';
@@ -114,7 +118,7 @@
     if (S.phase === 'betting' && S.turn === p.id) cls.push('turn');
     if (winner) cls.push('win');
     if (shown) cls.push('shown');
-    if (cmp || endOpen) cls.push('cmp');
+    if (cmp || endOpen || duel) cls.push('cmp');
     if (p.human) cls.push('mine');
     if (ui.dealAnim && p.inHand) cls.push('deal');
     if (ui.flipAnim && shown) cls.push('flip');
@@ -229,7 +233,24 @@
       cards + combo + '<div class="controls" id="controls">' + controlsHTML() + '</div>';
   }
 
-  function controlsHTML() {
+  // Ви програли звірку (або ва-банк): показуємо карти того, хто переграв, і обидві комбінації
+  function duelHTML() {
+    const me = S.players[H];
+    if (!me.inHand || !me.lostTo || S.phase === 'gameover') return '';
+    const w = S.players[me.lostTo.id];
+    if (!w || !w.inHand) return '';
+    const ew = E.evaluate(w.hand, { twoAces: S.twoAces }), em = E.evaluate(me.hand, { twoAces: S.twoAces });
+    const head = me.lostTo.how === 'tie' ? 'Порівну з гравцем ' + w.name + ': ваші карти відкладено'
+      : me.lostTo.how === 'allin' ? (S.compare && S.compare.allIn && S.compare.from === H || me.allIn ? 'Ва-банк: сильніші карти в гравця ' + w.name : 'Ва-банк гравця ' + w.name + ' сильніший')
+      : 'Звірку виграв гравець ' + w.name;
+    return '<div class="duel"><div class="duel-cards">' + w.hand.map((c, i) => cardHTML(c, i)).join('') + '</div>' +
+      '<div class="duel-t"><b>' + head + '</b><span class="win">' + w.name + ': ' + ew.label + ' · ' + ew.points + '</span>' +
+      '<span>У вас: ' + em.label + ' · ' + em.points + '</span></div></div>';
+  }
+
+  function controlsHTML() { return duelHTML() + controlsInner(); }
+
+  function controlsInner() {
     const me = S.players[H];
     if (S.phase === 'handover') return '<button class="btn primary" data-act="next">Наступна роздача</button>';
     if (S.phase === 'offer') return offerControls();

@@ -104,6 +104,7 @@ function updateVis(room) {
     if (c.allIn) {
       for (let i = 0; i < SEATS; i++) V.sees[i].add(c.from);
       (c.beat || []).forEach((b) => V.sees[c.from].add(b));
+      (c.equal || []).forEach((b) => V.sees[c.from].add(b));
       if ((c.beat || []).length) {
         addLog(room, 'Вас побили: ' + c.beat.map((b) => S.players[b].name + ' (' + fmt(b) + ')').join(', ') + '.', 'open', [c.from]);
       }
@@ -171,6 +172,8 @@ function viewFor(room, token) {
     compare: S.compare ? { from: S.compare.from, to: S.compare.to, loser: S.compare.loser, tie: S.compare.tie, allIn: !!S.compare.allIn } : null,
     legal: S.phase === 'betting' && seat !== null && S.turn === seat ? E.getLegal(S) : null,
     rightOf: seat !== null && S.players[seat].inHand ? E.rightOf(S, seat) : -1,
+    // кому ви програли звірку чи ва-банк у цій роздачі (його карти вам уже відкриті)
+    lostTo: seat !== null && S.players[seat].inHand && S.players[seat].lostTo ? S.players[seat].lostTo : null,
     actor: room.actor, left: room.deadline ? Math.max(0, room.deadline - Date.now()) : 0,
     ready: [...room.ready]
   };

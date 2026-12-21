@@ -225,6 +225,8 @@ html[data-theme="light"] .badge.win, html[data-theme="light"] .seat .rt { color:
 html[data-theme="light"] .seat .res, html[data-theme="light"] .me .combo, html[data-theme="light"] .sheet td:last-child,
 html[data-theme="light"] .msg.win { color: #7a560f; }
 html[data-theme="light"] .msg.svara { color: #a5382a; }
+html[data-theme="light"] .duel-t .win { color: var(--brass-ink); }
+html[data-theme="light"] .duel { background: rgba(219, 167, 63, .12); }
 html[data-theme="light"] .opps .seat.turn { background: #fff2d3; }
 /* спасовані місця: фон суцільний (щоб край столу не просвічував), приглушений лише вміст */
 html[data-theme="light"] .opps .seat.folded, html[data-theme="light"] .opps .seat.out { opacity: 1; background: #f3eee4; }

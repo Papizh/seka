@@ -109,7 +109,7 @@
       players: cfg.players.map((p, i) => ({
         id: i, name: p.empty ? '' : p.name, human: !!p.human, persona: p.persona || null, empty: !!p.empty,
         chips: p.empty ? 0 : cfg.chips, out: !!p.empty, hand: [], inHand: false, folded: false,
-        acted: false, looked: false, dark: false, paid: 0, turns: 0, last: '', svaraAsked: false, allIn: false, claim: null, outBy: ''
+        acted: false, looked: false, dark: false, paid: 0, turns: 0, last: '', svaraAsked: false, allIn: false, claim: null, outBy: '', lostTo: null
       })),
       pot: 0, level: cfg.ante, raised: false,
       dealer: 0,
@@ -130,7 +130,8 @@
     ps.forEach((p) => {
       p.hand = []; p.inHand = false; p.folded = false; p.acted = false;
       p.looked = false; p.dark = false; p.paid = 0; p.turns = 0; p.last = ''; p.svaraAsked = false; p.allIn = false;
-      p.claim = null; p.outBy = ''; // claim: сила руки того, хто відклав карти при рівній звірці
+      p.claim = null; p.outBy = ''; p.lostTo = null; // lostTo: кому програв звірку (його карти гравець бачить до кінця роздачі)
+      // claim: сила руки того, хто відклав карти при рівній звірці
     });
     S.carry = S.pot; // гроші, що вже лежали на столі до цієї роздачі (свара)
     if (!part) {
@@ -343,7 +344,7 @@
         markOpened(S, [p.id]);
         if (ep.strength > best) {
           markOpened(S, others.map((q) => q.id));
-          others.forEach((q) => { q.folded = true; q.outBy = 'compare'; q.last = 'скинув'; });
+          others.forEach((q) => { q.folded = true; q.outBy = 'compare'; q.last = 'скинув'; q.lostTo = { id: p.id, how: 'allin' }; });
           txt += ' Ні в кого немає більше.';
           log(S, txt, 'open');
           winByFold(S, p, true);
@@ -351,7 +352,9 @@
           return true;
         }
         if (ep.strength === best) {
-          markOpened(S, others.filter((q) => S.evals[q.id].strength === best).map((q) => q.id));
+          const equal = others.filter((q) => S.evals[q.id].strength === best);
+          markOpened(S, equal.map((q) => q.id));
+          S.compare.equal = equal.map((q) => q.id); // їхні карти бачить той, хто йшов ва-банк
           if (others.length === 1) {
             txt += ' Порівну!';
             log(S, txt, 'svara');
@@ -359,6 +362,7 @@
             return true;
           }
           p.folded = true; p.claim = ep.strength; p.outBy = 'tie'; p.last = 'відклав карти';
+          p.lostTo = { id: equal[0].id, how: 'tie' };
           txt += ' Є така сама рука: ' + p.name + ' ' + verb(p, 'відкладає', 'відкладаєте') + ' карти. Якщо в кінці переможе така сама рука, буде свара.';
           log(S, txt, 'open');
           return after(S, true);
@@ -367,6 +371,8 @@
         const beat = others.filter((q) => S.evals[q.id].strength > ep.strength);
         S.compare.beat = beat.map((q) => q.id);
         markOpened(S, S.compare.beat);
+        const top = beat.reduce((a, q) => (S.evals[q.id].strength > S.evals[a.id].strength ? q : a), beat[0]);
+        p.lostTo = { id: top.id, how: 'allin' };
         txt += ' Сильніші карти: ' + beat.map((q) => q.name + (p.human ? ' (' + S.evals[q.id].label + ' ' + S.evals[q.id].points + ')' : '')).join(', ') +
           '. ' + p.name + ' ' + verb(p, 'вибуває', 'вибуваєте') + ', гра триває без ' + (you(p) ? 'вас' : 'нього') + '.';
         log(S, txt, 'fold');
@@ -399,6 +405,7 @@
           // порівну, але в грі є ще гравці: той, хто звіряв, відкладає карти і чекає.
           // Якщо в кінці переможе така сама рука, буде свара і він у ній безкоштовно.
           p.folded = true; p.claim = ea.strength; p.outBy = 'tie'; p.last = 'відклав карти';
+          p.lostTo = { id: t.id, how: 'tie' };
           S.compare = { from: p.id, to: t.id, loser: p.id, tie: true, hum };
           txt += ' Порівну: ' + p.name + ' ' + verb(p, 'відкладає', 'відкладаєте') + ' карти, гру продовжує ' + t.name +
             '. Якщо в кінці переможе така сама рука, буде свара.';
@@ -407,6 +414,7 @@
         }
         const loser = ea.strength > eb.strength ? t : p;
         loser.folded = true; loser.last = 'скинув'; loser.outBy = 'compare';
+        loser.lostTo = { id: loser === t ? p.id : t.id, how: 'compare' };
         S.compare = { from: p.id, to: t.id, loser: loser.id, tie: false, hum };
         txt += ' ' + loser.name + ' ' + verb(loser, 'скидає', 'скидаєте') + ' карти.';
         log(S, txt, 'open');

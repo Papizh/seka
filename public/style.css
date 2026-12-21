@@ -580,4 +580,13 @@ h1, h2, h3, p { margin: 0; }
 
 .me .cards.mucked { opacity: .6; filter: saturate(.7); }
 
+/* Звірку програно: карти того, хто переграв, у панелі гравця */
+.duel { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; margin-bottom: 4px;
+  border-radius: 14px; background: rgba(219, 167, 63, .1); border: 1px solid rgba(219, 167, 63, .38); text-align: left; }
+.duel .duel-cards { display: flex; gap: 4px; --cw: 40px; flex: none; }
+.duel-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13.5px; line-height: 1.3; color: var(--muted); }
+.duel-t b { color: var(--chalk); font-size: 14px; font-weight: 700; }
+.duel-t .win { color: var(--brass); font-weight: 700; }
+@media (max-width: 760px) { .duel { padding: 6px 10px; gap: 10px; } .duel .duel-cards { --cw: 30px; gap: 3px; } .duel-t { font-size: 12.5px; } .duel-t b { font-size: 13px; } }
+
 a.btn { text-decoration: none; display: inline-flex; align-items: center; color: inherit; }
