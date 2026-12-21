@@ -54,6 +54,21 @@ function newCode() {
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
 const int = (v) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : NaN);
 
+// Перевірка налаштувань столу: від господаря або збережені в нього з минулої гри (при створенні столу)
+function applySettings(st, msg, inGame) {
+  const okT = (v, lo, hi) => v === 0 || (v >= lo && v <= hi);
+  const tt = int(msg.turnTime), sv = int(msg.svaraTime), pt = int(msg.pauseTime);
+  if (okT(tt, 10, 600)) st.turnTime = tt;
+  if (okT(sv, 10, 300)) st.svaraTime = sv;
+  if (okT(pt, 3, 120)) st.pauseTime = pt;
+  if (inGame) return; // фішки, ставка і правило двох тузів — лише до початку гри
+  const chips = int(msg.chips), ante = int(msg.ante);
+  if (ante >= 1 && ante <= 100000) st.ante = ante;
+  if (chips >= 10 && chips <= 10000000) st.chips = chips;
+  if (st.chips < st.ante * 10) st.chips = st.ante * 10;
+  if (typeof msg.twoAces === 'boolean') st.twoAces = msg.twoAces;
+}
+
 function createRoom() {
   const room = {
     code: newCode(), hostToken: null, members: new Map(), seats: Array(SEATS).fill(null),
@@ -336,6 +351,7 @@ function handle(ws, msg) {
       if (!name) return send(ws, { t: 'error', msg: 'Вкажіть ім’я.' });
       if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'error', msg: 'Сервер переповнений, спробуйте пізніше.' });
       room = createRoom();
+      if (msg.settings && typeof msg.settings === 'object') applySettings(room.settings, msg.settings, false);
     } else {
       room = rooms.get(String(msg.room || '').toUpperCase().trim());
       if (!room) return send(ws, { t: 'error', msg: 'Стіл з таким кодом не знайдено.', code: 'noroom' });
@@ -420,20 +436,9 @@ function handle(ws, msg) {
     case 'settings': {
       if (!isHost) return;
       const st = room.settings;
-      const okT = (v, lo, hi) => v === 0 || (v >= lo && v <= hi);
-      const tt = int(msg.turnTime), sv = int(msg.svaraTime), pt = int(msg.pauseTime);
       const before = [st.turnTime, st.svaraTime, st.pauseTime].join();
-      if (okT(tt, 10, 600)) st.turnTime = tt;
-      if (okT(sv, 10, 300)) st.svaraTime = sv;
-      if (okT(pt, 3, 120)) st.pauseTime = pt;
-      if (!S) {
-        // фішки, ставка і правило двох тузів — лише до початку гри
-        const chips = int(msg.chips), ante = int(msg.ante);
-        if (ante >= 1 && ante <= 100000) st.ante = ante;
-        if (chips >= 10 && chips <= 10000000) st.chips = chips;
-        if (st.chips < st.ante * 10) st.chips = st.ante * 10;
-        if (typeof msg.twoAces === 'boolean') st.twoAces = msg.twoAces;
-      } else if (before !== [st.turnTime, st.svaraTime, st.pauseTime].join()) {
+      applySettings(st, msg, !!S);
+      if (S && before !== [st.turnTime, st.svaraTime, st.pauseTime].join()) {
         const f = (v) => (v ? v + ' с' : 'без обмеження');
         addLog(room, 'Господар змінив таймери: хід ' + f(st.turnTime) + ', свара ' + f(st.svaraTime) + ', пауза між роздачами ' + f(st.pauseTime) + '.', 'sys');
         room.actorKey = null; // новий час діє одразу

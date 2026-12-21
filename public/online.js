@@ -56,6 +56,8 @@
         history.replaceState(null, '', '?room=' + m.room);
       } else if (m.t === 'state') {
         V = m; ui.recvAt = Date.now(); render(); checkVersion();
+        // господар: запам'ятовуємо налаштування столу, щоб наступний стіл створився з ними
+        if (m.host && m.settings) store.set('seka-settings', m.settings);
       } else if (m.t === 'error') {
         if (m.code === 'noroom') { session = null; store.set('seka-online', null); V = null; render(); }
         if (m.code === 'replaced') { stopped = true; setConn('Цей стіл відкрито в іншій вкладці. Оновіть сторінку, щоб грати тут.'); }
@@ -527,7 +529,7 @@
     if (!b || b.disabled) return;
     const a = b.dataset.act;
     switch (a) {
-      case 'create': { const n = readName(); if (n) send({ t: 'create', name: n }); return; }
+      case 'create': { const n = readName(); if (n) send({ t: 'create', name: n, settings: store.get('seka-settings', null) }); return; }
       case 'joinroom': {
         const n = readName(); if (!n) return;
         const code = String($('#hcode').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');

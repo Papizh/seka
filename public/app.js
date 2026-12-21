@@ -30,6 +30,16 @@
   applyLook();
   const settings = { bots: 3, seat: 0, chips: 1000, ante: 20, twoAces: true, name: '' };
   try { settings.name = cleanName(localStorage.getItem('seka-name')); } catch (e) { /* без збереження */ }
+  // налаштування минулої гри: кількість ботів, місце, фішки, ставка, два тузи
+  try {
+    const l = JSON.parse(localStorage.getItem('seka-setup') || '{}');
+    const n = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    if (n(l.bots, 1, 9)) settings.bots = l.bots;
+    if (n(l.seat, 0, 9)) settings.seat = Math.min(l.seat, settings.bots);
+    if (n(l.ante, 1, 100000)) settings.ante = l.ante;
+    if (n(l.chips, 10, 10000000)) settings.chips = Math.max(l.chips, settings.ante * 10);
+    if (typeof l.twoAces === 'boolean') settings.twoAces = l.twoAces;
+  } catch (e) { /* без збереження */ }
   const ui = {
     timer: null, darkAmt: 0, raiseAmt: 0, turnKey: '', lastDeal: -1, dealAnim: false,
     flipKey: '', flipAnim: false, flipMe: false, flipIdx: -1, shown: [false, false, false]
@@ -664,6 +674,9 @@
     // базова ставка ≥1, стартових фішок — щонайменше 10 базових ставок
     settings.ante = Math.max(1, Math.min(100000, Math.round(Number(settings.ante)) || 20));
     settings.chips = Math.max(settings.ante * 10, Math.min(10000000, Math.round(Number(settings.chips)) || 1000));
+    try {
+      localStorage.setItem('seka-setup', JSON.stringify({ bots: settings.bots, seat: settings.seat, chips: settings.chips, ante: settings.ante, twoAces: settings.twoAces }));
+    } catch (e) { /* без збереження */ }
     closeModal();
     const pool = B.PERSONAS.slice();
     E.shuffle(pool);
