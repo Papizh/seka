@@ -32,7 +32,7 @@
   <main id="screen"></main>
 </div>
 <section id="chat" class="chat" hidden aria-label="Чат столу">
-  <div class="chat-head"><h2>Чат</h2><button class="icon-btn" data-act="chatclose" aria-label="Закрити чат"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+  <div class="chat-head"><h2 data-act="chatmin">Чат</h2><button class="icon-btn cmin-btn" data-act="chatmin" aria-label="Згорнути чат" aria-expanded="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="icon-btn" data-act="chatclose" aria-label="Закрити чат"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
   <ol id="chatlist" class="chat-list" aria-live="polite"></ol>
   <div class="chat-quick" id="chatquick"></div>
   <div id="chatpick" class="chat-pick" hidden></div>
