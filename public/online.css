@@ -135,3 +135,6 @@ html[data-theme="light"] .chat-btn[aria-pressed="true"] { color: var(--brass-ink
 .voice-list li i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
 .voice-list li.sp i { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
 .voice-list .btn { padding: 4px 8px; font-size: 12px; }
+
+/* На телефоні плаваюча кнопка «Голос» не має закривати кнопки гри внизу */
+@media (max-width: 760px) { body.in-game:has(.voice) .controls { padding-bottom: 52px; } }

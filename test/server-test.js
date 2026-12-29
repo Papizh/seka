@@ -99,6 +99,7 @@ function play(c) {
   }
   if (g.phase === 'offer' && g.offer && g.offer.to === me) return c.send({ t: 'respond', accept: Math.random() < 0.5 });
   if (g.phase === 'svara' && g.svara && g.svara.candidates.includes(me)) return c.send({ t: Math.random() < 0.4 ? 'sjoin' : 'spass' });
+  if (g.phase === 'handover' && g.canSamovar && Math.random() < 0.5) { c.samovars = (c.samovars || 0) + 1; return c.send({ t: 'samovar' }); }
   if (g.phase === 'handover' && !g.ready.includes(me)) return c.send({ t: 'next' });
   if (g.players[me].out && !g.players[me].sittingOut && g.players[me].chips < g.ante) return c.send({ t: 'rebuy', amount: 500 });
 }
@@ -284,6 +285,8 @@ function play(c) {
   A.send({ t: 'end' });
   await until(() => A.state.phase === 'lobby', 2000, 'кінець гри');
   assert.strictEqual(errors.length, 0, 'помилки сервера: ' + errors.join('; '));
+  assert([A, B, C].some((c) => c.samovars > 0), 'Самовар оголошували');
+  assert.strictEqual(([A, B, C].flatMap((c) => c.errors)).filter((e) => /Самовар/.test(e)).length, 0, 'без помилок Самовара');
   console.log('СЕРВЕР: УСЕ ГАРАЗД');
   process.exit(0);
 })().catch((e) => { console.error('ПРОВАЛ:', e.message); process.exit(1); });
