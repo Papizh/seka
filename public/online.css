@@ -135,3 +135,25 @@ html[data-theme="light"] .chat-btn[aria-pressed="true"] { color: var(--brass-ink
 .voice-list li i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
 .voice-list li.sp i { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
 .voice-list .btn { padding: 4px 8px; font-size: 12px; }
+
+/* На телефоні плаваюча кнопка «Голос» не має закривати кнопки гри внизу */
+@media (max-width: 760px) { body.in-game:has(.voice:not([hidden])) .me { padding-bottom: calc(58px + env(safe-area-inset-bottom)); } }
+
+/* Згортання чату і журналу */
+.chat-head h2, .log-head h2 { cursor: pointer; }
+.cmin-btn svg, .lmin-btn svg { transition: transform .2s; }
+body.chat-min .cmin-btn svg, body.log-min .lmin-btn svg { transform: rotate(180deg); }
+@media (min-width: 761px) {
+  body.log-min .log { align-self: start; overflow: hidden; }
+  body.log-min .log ol { display: none; }
+  body.log-min .log h2 { margin-bottom: 0; }
+}
+@media (min-width: 761px) {
+  body.chat-min .chat { height: auto; padding-bottom: 10px; }
+  body.chat-min .chat > :not(.chat-head) { display: none; }
+}
+/* на телефоні чат — шторка знизу: її закривають хрестиком, згортати окремо не треба */
+@media (max-width: 760px) {
+  .chat .cmin-btn { display: none; }
+  .chat { bottom: var(--kb, 0px); max-height: calc(var(--vvh, 100dvh) - 20px); }
+}

@@ -174,11 +174,33 @@
     $('#fly').appendChild(el);
     setTimeout(() => el.remove(), 2600);
   }
+  // Згорнути чат чи журнал до одного заголовка, щоб не затуляли стіл; вибір пам'ятається
+  function setChatMin(on) {
+    document.body.classList.toggle('chat-min', on);
+    store.set('seka-chatmin', on);
+    const b = document.querySelector(".cmin-btn"); if (b) { b.setAttribute('aria-expanded', String(!on)); b.setAttribute('aria-label', on ? 'Розгорнути чат' : 'Згорнути чат'); }
+    if (!on) { chat.unread = 0; const ol = $('#chatlist'); ol.scrollTop = ol.scrollHeight; renderTop(); }
+  }
+  function setLogMin(on) {
+    document.body.classList.toggle('log-min', on);
+    store.set('seka-logmin', on);
+    const b = document.querySelector(".lmin-btn"); if (b) { b.setAttribute('aria-expanded', String(!on)); b.setAttribute('aria-label', on ? 'Розгорнути журнал' : 'Згорнути журнал'); }
+  }
+  // Телефон: екранна клавіатура не повинна ховати поле вводу; підганяємо шторку під видиму частину екрана
+  if (window.visualViewport) {
+    const fit = () => {
+      const vv = window.visualViewport, r = document.documentElement.style;
+      r.setProperty('--kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px');
+      r.setProperty('--vvh', Math.round(vv.height) + 'px');
+    };
+    window.visualViewport.addEventListener('resize', fit); window.visualViewport.addEventListener('scroll', fit); fit();
+  }
   function setChat(open) {
     const el = $('#chat');
     el.hidden = !open;
     document.body.classList.toggle('chat-open', open);
     if (open) {
+      setChatMin(!!store.get('seka-chatmin', false));
       chat.unread = 0; renderChat();
       if (!$('#chatquick').firstChild) $('#chatquick').innerHTML = QUICK.map((e) => '<button type="button" class="qe" data-act="chatquick" data-e="' + e + '" aria-label="Надіслати ' + e + '">' + e + '</button>').join('');
       if (!$('#chatpick').firstChild) $('#chatpick').innerHTML = EMOJI.map((e) => '<button type="button" class="qe" data-act="chatadd" data-e="' + e + '">' + e + '</button>').join('');
@@ -318,10 +340,11 @@
   function renderGame() {
     if (ui.mode !== 'game') {
       ui.mode = 'game';
+      document.body.classList.toggle('log-min', !!store.get('seka-logmin', false));
       $('#screen').innerHTML = '<div class="layout"><section class="table" aria-label="Стіл">' +
         '<div class="stage"><div class="rim" aria-hidden="true"></div><div id="opps" class="opps"></div><div id="center" class="center"></div></div>' +
         '<div id="msg" class="msg" aria-live="polite"></div><div id="me" class="me"></div></section>' +
-        '<aside class="log" aria-label="Хід гри"><div class="log-head"><h2>Хід гри</h2><button class="icon-btn only-m" data-act="logclose" aria-label="Закрити журнал"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div><ol id="log"></ol></aside></div>';
+        '<aside class="log" aria-label="Хід гри"><div class="log-head"><h2 data-act="logmin">Хід гри</h2><button class="icon-btn lmin-btn hide-m" data-act="logmin" aria-label="Згорнути журнал" aria-expanded="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="icon-btn only-m" data-act="logclose" aria-label="Закрити журнал"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div><ol id="log"></ol></aside></div>';
     }
     const g = V.game;
     if (g.dealNo !== ui.deal) { ui.deal = g.dealNo; ui.shown = [false, false, false]; ui.dealAnim = true; }
@@ -646,6 +669,7 @@
       case 'sjoin': return send({ t: 'sjoin' });
       case 'spass': return send({ t: 'spass' });
       case 'next': return send({ t: 'next' });
+      case 'samovar': return send({ t: 'samovar' });
       case 'sitout': closeModal(); return send({ t: 'sitout', on: true });
       case 'sitback': closeModal(); return send({ t: 'sitout', on: false });
       case 'rebuyopen': return showRebuy();
@@ -661,6 +685,8 @@
       case 'menu': return showMenu();
       case 'chatopen': return setChat($('#chat').hidden);
       case 'chatclose': return setChat(false);
+      case 'chatmin': if (window.matchMedia('(max-width: 760px)').matches) return; return setChatMin(!document.body.classList.contains('chat-min'));
+      case 'logmin': return setLogMin(!document.body.classList.contains('log-min'));
       case 'chatemoji': { const p = $('#chatpick'); p.hidden = !p.hidden; return; }
       case 'chatquick': return void sendChat(b.dataset.e);
       case 'chatadd': { const i = $('#chatin'); i.value += b.dataset.e; i.focus(); return; }

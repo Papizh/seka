@@ -252,7 +252,7 @@ function play(c) {
     await until(() => !A.state.game.anteVote, 2000, 'усі погодились');
     assert(A.state.game.pendingAnte === up || A.state.game.ante === up, 'усі погодились: ставка підвищена');
     A.send({ t: 'ante', v: ante0 });
-    await until(() => A.state.game.ante === ante0 && !A.state.game.pendingAnte, 2000, 'зниження без голосування');
+    await until(() => (A.state.game.ante === ante0 || A.state.game.pendingAnte === ante0) && !A.state.game.anteVote, 2000, 'зниження без голосування'); // ставка набуває чинності з наступної роздачі, тож «pendingAnte» теж означає, що зниження прийнято
     assert(!A.state.game.anteVote);
     A.send({ t: 'ante', v: up });
     await until(() => A.state.game.anteVote, 2000, 'третє голосування');
