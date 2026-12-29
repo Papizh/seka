@@ -38,7 +38,7 @@ for (let g = 0; g < 60; g++) {
       if (S.phase === 'offer') { E.respondSvara(S, B.respondSvara(S, S.offer.to)); continue; }
       if (S.phase === 'svara') { B.svaraRound(S); E.svaraStart(S); continue; }
       const p = S.players[S.turn], leg = E.getLegal(S);
-      if (p.acted && p.looked && !leg.allIn && S.players[leg.target].looked) {
+      if (p.acted && p.looked && !leg.allIn && !leg.keep && S.players[leg.target].looked) {
         checked++;
         assert.strictEqual(leg.open, true, 'після першого кола звірка доступна у будь-який свій хід');
       }
@@ -50,3 +50,18 @@ for (let g = 0; g < 60; g++) {
 }
 assert(checked > 100);
 console.log('РУШІЙ: УСЕ ГАРАЗД. Роздач:', hands, '| ходів, де звірка доступна:', checked);
+
+// Відмова у сварі: пропонувач може підняти ставку, потім ходить той, хто відмовив
+{
+  const S = newGame(3, 7);
+  E.startHand(S, [0, 1]);
+  const a = S.turn;
+  assert(E.act(S, { type: 'svara' }));
+  assert(E.respondSvara(S, false));
+  assert.strictEqual(S.turn, a, 'після відмови хід лишається в того, хто пропонував');
+  const leg = E.getLegal(S);
+  assert(leg.keep && leg.raise, 'є «лишити» і «підняти»');
+  assert(!E.act(S, { type: 'raise', amount: 1 }), 'замала ставка не проходить');
+  assert(E.act(S, { type: 'raise', amount: leg.raise.min }));
+  assert.notStrictEqual(S.turn, a, 'далі ходить той, хто відмовив');
+}

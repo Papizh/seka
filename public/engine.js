@@ -178,6 +178,7 @@
     S.evals = {};
     S.result = null;
     S.svara = null;
+    S.afterDecline = null;
     S.reveal = [];
     S.endShown = [];
     S.opened = []; // чиї карти відкривали у звірці чи ва-банку: після роздачі їх бачать усі
@@ -216,6 +217,13 @@
     const p = S.players[S.turn];
     const L = S.level, A = S.ante;
     const out = { fold: true };
+    if (S.afterDecline === p.id) {
+      // Суперник відмовив у сварі: той, хто пропонував, ще може підняти ставку або лишити як є
+      out.keep = true;
+      if (p.chips >= L + A) out.raise = { min: L + A, max: p.chips };
+      out.target = prevIn(S, p.id);
+      return out;
+    }
     if (!p.looked) {
       out.look = true;
       // Втемну — лише першим ходом (на першому колі) і один раз: ставка не менша за ставку кола,
@@ -265,6 +273,17 @@
     const p = S.players[S.turn];
     const leg = getLegal(S);
     const L = S.level;
+    const wasDecline = S.afterDecline === p.id;
+    if (wasDecline) {
+      if (a.type !== 'keep' && a.type !== 'raise' && a.type !== 'fold') return false;
+      if (a.type === 'raise') { const r = Math.round(a.amount); if (!leg.raise || !(r >= leg.raise.min && r <= leg.raise.max)) return false; }
+      S.afterDecline = null;
+      if (a.type === 'keep') {
+        p.last = 'лишає ставку';
+        log(S, p.name + ' ' + verb(p, 'лишає', 'лишаєте') + ' ставку ' + L + ' після відмови у сварі.', 'sys');
+        return after(S);
+      }
+    }
 
     switch (a.type) {
       case 'look':
@@ -589,9 +608,11 @@
     if (!accept) {
       // відмова: ставка того, хто пропонував, лишається в банку, хід переходить до того, хто відмовив
       S.phase = 'betting';
-      log(S, t.name + ' ' + verb(t, 'відхиляє', 'відхиляєте') + ' свару. Хід переходить до ' + (you(t) ? 'вас' : 'гравця ' + t.name) + '.', 'sys');
+      log(S, t.name + ' ' + verb(t, 'відхиляє', 'відхиляєте') + ' свару. ' + (you(f) ? 'Ви можете' : f.name + ' може') + ' підняти ставку, а потім ходить ' + (you(t) ? 'ви' : t.name) + '.', 'sys');
+      // той, хто пропонував, ще може підняти ставку (або лишити як є), потім ходить той, хто відмовив
       S.turn = f.id;
-      return after(S);
+      S.afterDecline = f.id;
+      return true;
     }
     const tied = [f.id, t.id].sort((x, y) => x - y);
     S.reveal = [];

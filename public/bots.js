@@ -45,6 +45,7 @@
     const L = S.level, A = S.ante;
     const rem = E.remaining(S);
     const nOpp = rem.length - 1;
+    if (leg.keep) return { type: 'keep' };
 
     // Ще не дивився карти: піти (перетемнити) втемну чи подивитись. Повторно темнить рідше й лише поки це дешево
     if (leg.look) {
