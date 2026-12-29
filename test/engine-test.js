@@ -50,3 +50,27 @@ for (let g = 0; g < 60; g++) {
 }
 assert(checked > 100);
 console.log('РУШІЙ: УСЕ ГАРАЗД. Роздач:', hands, '| ходів, де звірка доступна:', checked);
+
+// Самовар: переможець лишає виграш на столі; вступ за повну суму банку; без охочих банк повертається переможцю
+{
+  const S = newGame(3, 7);
+  const total = () => S.players.reduce((a, p) => a + p.chips, 0) + S.pot;
+  const t0 = total();
+  let g = 0;
+  while (S.phase === 'betting' && g++ < 5) assert(E.act(S, { type: 'fold' }));
+  assert.strictEqual(S.phase, 'handover');
+  const win = S.result.winners[0];
+  assert(E.canSamovar(S, win));
+  assert(!E.canSamovar(S, (win + 1) % 3));
+  const amount = S.result.amount, before = S.players[win].chips;
+  assert(E.samovar(S, win));
+  assert.strictEqual(S.phase, 'svara');
+  assert.strictEqual(S.pot, amount);
+  assert.strictEqual(S.svara.cost, amount);
+  assert.strictEqual(S.players[win].chips, before - amount);
+  E.svaraCandidates(S).forEach((p) => E.svaraPass(S, p.id));
+  assert(E.svaraStart(S));
+  assert.strictEqual(S.phase, 'handover');
+  assert.strictEqual(S.players[win].chips, before);
+  assert.strictEqual(total(), t0);
+}

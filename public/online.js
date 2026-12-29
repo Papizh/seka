@@ -326,6 +326,7 @@
     if (!r) return '';
     const names = (ids) => ids.map(nameOf).join(' і ');
     if (r.type === 'fold') return nameOf(r.winners[0]) + ' забирає банк ' + r.amount + (r.viaCompare ? ': виграно звірку.' : ': решта спасувала.');
+    if (r.type === 'svara' && r.samovar) return 'Самовар: ' + names(r.tied) + ' розігрує весь виграш. Банк ' + V.game.pot + ' на столі.';
     if (r.type === 'svara' && r.proposed) return 'Свара за згодою: ' + names(r.tied) + '. Банк ' + V.game.pot + ' лишається на столі.';
     if (r.type === 'svara') return 'Свара' + (r.tied.length > 2 ? ' на ' + r.tied.length : '') + ': ' + names(r.tied) + (r.points ? ', по ' + r.points : '') + '. Банк ' + V.game.pot + ' лишається на столі.';
     if (r.type === 'gameover') return 'Гру зупинено: за столом менше двох гравців із фішками. Поповніть фішки або зачекайте на інших.';
@@ -420,7 +421,8 @@
     const g = V.game, m = me();
     if (g.phase === 'handover') {
       const ready = g.ready.includes(V.me);
-      return '<button class="btn primary" data-act="next"' + (ready ? ' disabled' : '') + '>' + (ready ? 'Чекаємо інших…' : 'Далі') + '</button>' +
+      return (g.canSamovar ? '<div class="hint">Можна не забирати ' + g.result.amount + ', а розіграти весь банк: Самовар.</div><button class="btn" data-act="samovar">Самовар · ' + g.result.amount + '</button>' : '') +
+        '<button class="btn primary" data-act="next"' + (ready ? ' disabled' : '') + '>' + (ready ? 'Чекаємо інших…' : 'Далі') + '</button>' +
         '<div class="hint">Наступна роздача почнеться, коли всі натиснуть «Далі»' + (endAt() ? ', або сама за' + cdHTML() : '') + '.</div>';
     }
     if (g.phase === 'offer') {
@@ -433,7 +435,7 @@
     if (g.phase === 'svara') {
       const sv = g.svara;
       if (sv && sv.candidates.includes(V.me)) {
-        return '<div class="hint">Можна вступити у свару, внісши половину банку: ' + sv.cost + '.' + cdHTML() + '</div>' +
+        return '<div class="hint">' + (sv.samovar ? 'Можна вступити в Самовар, внісши суму всього банку: ' : 'Можна вступити у свару, внісши половину банку: ') + sv.cost + '.' + cdHTML() + '</div>' +
           '<button class="btn primary" data-act="sjoin">Вступити за ' + sv.cost + '</button><button class="btn" data-act="spass">Пропустити</button>';
       }
       return '<div class="hint">Свара: чекаємо, хто ще вступить…' + cdHTML() + '</div>';
