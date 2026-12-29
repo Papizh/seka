@@ -74,8 +74,8 @@ function createRoom() {
     code: newCode(), hostToken: null, members: new Map(), seats: Array(SEATS).fill(null),
     // Таймери в секундах; 0 — без обмеження (тоді господар може пропустити хід вручну)
     settings: { chips: 1000, ante: 20, twoAces: true, turnTime: 60, svaraTime: 30, pauseTime: 10 },
-    S: null, log: [], seenSeq: 0, vis: null, timer: null, deadline: 0, actor: null,
-    ready: new Set(), pendingJoin: new Set(), leaving: new Set(), lastActive: Date.now()
+    S: null, log: [], chat: [], chatSeq: 0, seenSeq: 0, vis: null, timer: null, deadline: 0, actor: null,
+    ready: new Set(), pendingJoin: new Set(), leaving: new Set(), anteVote: null, lastActive: Date.now()
   };
   rooms.set(room.code, room);
   return room;
@@ -130,7 +130,7 @@ function updateVis(room) {
       addLog(room, a.name + ' звіряє карти з вами: у вас ' + fmt(b.id) + ', у ' + a.name + ' ' + fmt(a.id) + '.', 'open', [b.id]);
     }
   }
-  if (S.phase === 'svara' && S.result && S.result.type === 'svara' && !S.result.proposed && !V.svara) {
+  if (S.phase === 'svara' && S.result && S.result.type === 'svara' && !S.result.proposed && !S.result.samovar && !V.svara) {
     V.svara = true;
     const t = S.result.tied;
     t.forEach((a) => t.forEach((b) => V.sees[a].add(b)));
@@ -166,7 +166,13 @@ function viewFor(room, token) {
   const r = S.result;
   v.game = {
     phase: S.phase, dealNo: S.dealNo, handNo: S.handNo, pot: S.pot, level: S.level, ante: S.ante,
-    pendingAnte: S.pendingAnte || null, dealer: S.dealer, turn: S.turn, twoAces: S.twoAces,
+    pendingAnte: S.pendingAnte || null,
+    anteVote: room.anteVote ? {
+      id: room.anteVote.id, v: room.anteVote.v, from: room.anteVote.from,
+      yes: [...room.anteVote.yes], no: [...room.anteVote.no], voters: voteVoters(room),
+      left: Math.max(0, room.anteVote.deadline - Date.now())
+    } : null,
+    dealer: S.dealer, turn: S.turn, twoAces: S.twoAces,
     players: S.players.map((p) => ({
       id: p.id, empty: !!p.empty, name: p.name, chips: p.chips, out: p.out, inHand: p.inHand, folded: p.folded,
       looked: p.looked, dark: p.dark, allIn: p.allIn, last: p.last, paid: p.paid, acted: p.acted,
@@ -174,14 +180,14 @@ function viewFor(room, token) {
       hand: show(p) ? p.hand : null,
       ev: show(p) ? E.evaluate(p.hand, { twoAces: S.twoAces }) : null
     })),
-    offer: S.phase === 'offer' && S.offer ? { from: S.offer.from, to: S.offer.to, paid: S.offer.paid || 0 } : null,
+    offer: S.phase === 'offer' && S.offer ? { from: S.offer.from, to: S.offer.to, paid: S.offer.paid || 0, canAccept: E.canAcceptSvara(S) } : null,
     svara: S.phase === 'svara' && S.svara ? {
-      tied: S.svara.tied, joined: S.svara.joined, cost: S.svara.cost,
+      tied: S.svara.tied, joined: S.svara.joined, cost: S.svara.cost, samovar: !!S.svara.samovar,
       candidates: E.svaraCandidates(S).map((p) => p.id)
     } : null,
     result: r ? {
       type: r.type, winners: r.winners || null, amount: r.amount || 0, viaCompare: !!r.viaCompare,
-      tied: r.tied || null, proposed: !!r.proposed, won: !!r.won,
+      tied: r.tied || null, proposed: !!r.proposed, samovar: !!r.samovar, won: !!r.won,
       points: r.tied && seat !== null && r.tied.includes(seat) ? r.points : null
     } : null,
     compare: S.compare ? { from: S.compare.from, to: S.compare.to, loser: S.compare.loser, tie: S.compare.tie, allIn: !!S.compare.allIn } : null,
@@ -190,7 +196,8 @@ function viewFor(room, token) {
     // кому ви програли звірку чи ва-банк у цій роздачі (його карти вам уже відкриті)
     lostTo: seat !== null && S.players[seat].inHand && S.players[seat].lostTo ? S.players[seat].lostTo : null,
     actor: room.actor, left: room.deadline ? Math.max(0, room.deadline - Date.now()) : 0,
-    ready: [...room.ready]
+    ready: [...room.ready],
+    canSamovar: seat !== null && E.canSamovar(S, seat)
   };
   v.log = room.log.filter((l) => !l.to || (seat !== null && l.to.includes(seat))).slice(-60).map((l) => ({ t: l.t, k: l.k }));
   return v;
@@ -198,6 +205,16 @@ function viewFor(room, token) {
 
 function send(ws, obj) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+}
+/* ---------- Голос: сервер лише передає сигнали WebRTC, звук іде напряму між гравцями ---------- */
+function voicePeers(room) {
+  return [...room.members.values()].filter((x) => x.voice && x.ws).map((x) => ({ id: x.vid, name: x.name }));
+}
+function voiceUpdate(room, joined) {
+  const peers = voicePeers(room);
+  for (const x of room.members.values()) {
+    if (x.voice && x.ws) send(x.ws, { t: 'vpeers', me: x.vid, joined: joined || null, peers: peers.filter((p) => p.id !== x.vid) });
+  }
 }
 function broadcast(room) {
   for (const [tk, m] of room.members) if (m.ws) send(m.ws, viewFor(room, tk));
@@ -208,6 +225,37 @@ const need = (S) => S.pendingAnte || S.ante;
 function eligibleSeats(room) {
   const S = room.S;
   return S.players.filter((p) => !p.empty && !p.out && p.chips >= need(S)).map((p) => p.id);
+}
+
+/* ---------- Голосування за підвищення базової ставки ---------- */
+// Підвищення діє, лише якщо погодилися всі, хто зараз за столом. Тих, кого немає (від'єднався, відійшов, встав),
+// не питаємо; хто не відповів за ANTE_VOTE_MS, вважається таким, що відмовив. Зниження ставки голосування не потребує.
+const ANTE_VOTE_MS = 30000 / SPEED;
+function voteVoters(room) {
+  const S = room.S;
+  return S.players.filter((p) => !p.empty && !room.leaving.has(p.id) && !room.pendingJoin.has(p.id) && !isAway(room, p.id)).map((p) => p.id);
+}
+function endAnteVote(room) {
+  if (room.anteVote) clearTimeout(room.anteVote.timer);
+  room.anteVote = null;
+}
+function resolveAnteVote(room, timedOut) {
+  const A = room.anteVote, S = room.S;
+  if (!A) return;
+  if (!S) return endAnteVote(room);
+  const name = (i) => S.players[i].name;
+  const no = [...A.no].filter((i) => !S.players[i].empty);
+  if (no.length) {
+    endAnteVote(room);
+    return addLog(room, 'Базову ставку ' + A.v + ' не прийнято: проти ' + no.map(name).join(', ') + '. Лишається ' + need(S) + '.', 'sys');
+  }
+  const waiting = voteVoters(room).filter((i) => !A.yes.has(i));
+  if (waiting.length && !timedOut) return;
+  endAnteVote(room);
+  if (waiting.length) {
+    return addLog(room, 'Базову ставку ' + A.v + ' не прийнято: не відповіли ' + waiting.map(name).join(', ') + '. Лишається ' + need(S) + '.', 'sys');
+  }
+  if (E.setAnte(S, A.v)) addLog(room, 'Усі погодилися: нова базова ставка ' + A.v + ' діятиме з наступної роздачі.', 'sys');
 }
 
 // Між роздачами: хто сів, хто встав, хто відійшов, хто повернувся
@@ -246,7 +294,7 @@ function autoAct(room, why) {
   if (!S) return;
   if (S.phase === 'betting') {
     const seat = S.turn, leg = E.getLegal(S);
-    E.act(S, leg.check ? { type: 'check' } : { type: 'fold' });
+    E.act(S, leg.keep ? { type: 'keep' } : leg.check ? { type: 'check' } : { type: 'fold' });
     if (why) addLog(room, S.players[seat].name + ': ' + why + '.', 'sys');
   } else if (S.phase === 'offer') {
     E.respondSvara(S, false);
@@ -268,7 +316,8 @@ function step(room) {
     if (next) room.hostToken = next.token;
   }
   const S = room.S;
-  if (!S) { clearTimer(room); broadcast(room); return; }
+  if (!S) { clearTimer(room); endAnteVote(room); broadcast(room); return; }
+  if (room.anteVote) resolveAnteVote(room, false);
   pullLog(room);
   updateVis(room);
   const turnMs = room.settings.turnTime * 1000 / SPEED;
@@ -336,9 +385,18 @@ function startGame(room) {
   const st = room.settings;
   const players = room.seats.map((tk) => (tk ? { name: room.members.get(tk).name } : { empty: true }));
   room.S = E.newGame({ players, chips: st.chips, ante: st.ante, twoAces: st.twoAces, rng: rnd, multi: true });
-  room.log = []; room.seenSeq = 0; room.vis = null; room.actorKey = null;
+  room.log = []; room.seenSeq = 0; room.vis = null; room.actorKey = null; endAnteVote(room);
   room.ready.clear(); room.pendingJoin.clear(); room.leaving.clear();
   addLog(room, 'Гру почато. Стартові фішки ' + st.chips + ', базова ставка ' + st.ante + '.', 'sys');
+}
+
+/* ---------- Чат ---------- */
+const CHAT_KEEP = 100, CHAT_MAX = 200;
+function cleanChat(v) {
+  if (typeof v !== 'string') return '';
+  // без керувальних символів; пробіли стискаємо; обрізаємо за символами, а не за байтами
+  const t = v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+  return Array.from(t).slice(0, CHAT_MAX).join('');
 }
 
 /* ---------- Повідомлення від гравців ---------- */
@@ -361,13 +419,13 @@ function handle(ws, msg) {
       if (!name) return send(ws, { t: 'error', msg: 'Вкажіть ім’я.' });
       if (room.members.size >= MAX_MEMBERS) return send(ws, { t: 'error', msg: 'За цим столом забагато людей.' });
       tok = crypto.randomBytes(16).toString('hex');
-      room.members.set(tok, { token: tok, name, seat: null, ws: null, connected: false, sitOut: false, discAt: 0 });
+      room.members.set(tok, { token: tok, vid: crypto.randomBytes(4).toString('hex'), voice: false, name, seat: null, ws: null, connected: false, sitOut: false, discAt: 0 });
       if (!room.hostToken) room.hostToken = tok;
     }
     // це з'єднання вже було за іншим столом: відходимо звідти
     if (ws.room && (ws.room !== room || ws.token !== tok)) {
       const old = ws.room, om = old.members.get(ws.token);
-      if (om && om.ws === ws) { om.ws = null; om.connected = false; om.discAt = Date.now(); old.actorKey = null; step(old); }
+      if (om && om.ws === ws) { om.ws = null; om.connected = false; om.discAt = Date.now(); if (om.voice) { om.voice = false; voiceUpdate(old, null); } old.actorKey = null; step(old); }
     }
     const m = room.members.get(tok);
     if (m.ws && m.ws !== ws) { send(m.ws, { t: 'error', msg: 'Ви відкрили цей стіл в іншій вкладці.', code: 'replaced' }); m.ws.room = null; m.ws.close(); }
@@ -381,6 +439,7 @@ function handle(ws, msg) {
       if (free >= 0) { room.seats[free] = tok; m.seat = free; }
     }
     send(ws, { t: 'joined', room: room.code, token: tok, name: m.name });
+    send(ws, { t: 'chathist', msgs: room.chat });
     return step(room);
   }
 
@@ -396,6 +455,33 @@ function handle(ws, msg) {
 
   switch (t) {
     case 'ping': return send(ws, { t: 'pong' });
+
+    case 'chat': {
+      // Чат столу: текст і емоджі, до 200 символів; не частіше ніж раз на 0,4 с від одного гравця
+      const text = cleanChat(msg.text);
+      if (!text) return;
+      const now = Date.now();
+      if (m.chatAt && now - m.chatAt < 400) return err('Не так швидко.');
+      m.chatAt = now;
+      const c = { id: ++room.chatSeq, name: m.name, from: ws.token.slice(0, 8), text, ts: now };
+      room.chat.push(c);
+      if (room.chat.length > CHAT_KEEP) room.chat.shift();
+      for (const [, mm] of room.members) if (mm.ws) send(mm.ws, { t: 'chat', m: c });
+      return;
+    }
+
+    case 'voice': {
+      const on = !!msg.on;
+      if (m.voice === on) { if (on) voiceUpdate(room, null); return; }
+      m.voice = on;
+      return voiceUpdate(room, on ? m.vid : null);
+    }
+    case 'vsig': {
+      if (!m.voice || typeof msg.to !== 'string' || !msg.d || typeof msg.d !== 'object') return;
+      const to = [...room.members.values()].find((x) => x.vid === msg.to && x.voice && x.ws);
+      if (to) send(to.ws, { t: 'vsig', from: m.vid, d: msg.d });
+      return;
+    }
 
     case 'sit': {
       const i = int(msg.seat);
@@ -473,15 +559,32 @@ function handle(ws, msg) {
 
     case 'ante': {
       if (!isHost || !S) return;
-      if (!E.setAnte(S, int(msg.v))) return err('Невірна ставка.');
-      addLog(room, 'Нова базова ставка ' + (S.pendingAnte || S.ante) + ' діятиме з наступної роздачі.', 'sys');
+      const v = int(msg.v);
+      if (!(v >= 1 && v <= 100000)) return err('Невірна ставка.');
+      endAnteVote(room);
+      if (v <= need(S)) {
+        // зниження (чи повернення до чинної) ставки згоди не потребує
+        E.setAnte(S, v);
+        addLog(room, 'Нова базова ставка ' + (S.pendingAnte || S.ante) + ' діятиме з наступної роздачі.', 'sys');
+        return step(room);
+      }
+      room.anteVote = { id: Date.now(), v, from: seat, yes: new Set(seat !== null ? [seat] : []), no: new Set(), deadline: Date.now() + ANTE_VOTE_MS, timer: null };
+      room.anteVote.timer = setTimeout(() => { if (room.anteVote) { resolveAnteVote(room, true); step(room); } }, ANTE_VOTE_MS);
+      addLog(room, m.name + ' пропонує підняти базову ставку до ' + v + '. Потрібна згода всіх за столом.', 'sys');
+      return step(room);
+    }
+
+    case 'antevote': {
+      const A = room.anteVote;
+      if (!S || !A || seat === null || !voteVoters(room).includes(seat)) return;
+      if (msg.yes) { A.yes.add(seat); A.no.delete(seat); } else { A.no.add(seat); A.yes.delete(seat); }
       return step(room);
     }
 
     case 'act': {
       if (!S || seat === null || S.phase !== 'betting' || S.turn !== seat) return;
       const a = msg.a || {};
-      const allowed = ['look', 'fold', 'check', 'dark', 'call', 'raise', 'svara', 'allin', 'open'];
+      const allowed = ['look', 'fold', 'check', 'dark', 'call', 'raise', 'svara', 'allin', 'open', 'keep'];
       if (!allowed.includes(a.type)) return;
       const ok = E.act(S, { type: a.type, amount: int(a.amount) });
       if (!ok) return err('Цей хід зараз неможливий.');
@@ -501,6 +604,7 @@ function handle(ws, msg) {
 
     case 'respond': {
       if (!S || S.phase !== 'offer' || !S.offer || S.offer.to !== seat) return;
+      if (msg.accept && !E.canAcceptSvara(S)) return err('Погодитися не можна: гравець, який відклав карти, має таку саму руку.');
       E.respondSvara(S, !!msg.accept);
       room.actorKey = null;
       return step(room);
@@ -510,6 +614,16 @@ function handle(ws, msg) {
       if (!S || S.phase !== 'svara' || seat === null) return;
       if (t === 'sjoin') { if (room.pendingJoin.has(seat) || !E.svaraJoin(S, seat)) return err('Вступити у свару не вийшло.'); }
       else E.svaraPass(S, seat);
+      return step(room);
+    }
+
+    case 'samovar': {
+      if (!S || S.phase !== 'handover' || seat === null) return;
+      if (!E.canSamovar(S, seat)) return err('Самовар недоступний.');
+      room.ready.clear();
+      E.samovar(S, seat);
+      room.actorKey = null;
+      clearTimer(room);
       return step(room);
     }
 
@@ -543,7 +657,7 @@ function handle(ws, msg) {
 
 /* ---------- WebSocket ---------- */
 // WebSocket на окремому шляху /ws: так його не перехоплюють статичні файли на хостингу (Netlify)
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16384 });
 wss.on('connection', (ws) => {
   ws.room = null; ws.token = null; ws.bucket = 40; ws.at = Date.now();
   ws.on('message', (data) => {
@@ -551,9 +665,9 @@ wss.on('connection', (ws) => {
     const now = Date.now();
     ws.bucket = Math.min(40, ws.bucket + ((now - ws.at) / 1000) * 8); ws.at = now;
     if (ws.bucket < 1) return;
-    ws.bucket -= 1;
     let msg;
-    try { msg = JSON.parse(data); } catch (e) { return; }
+    try { msg = JSON.parse(data); } catch (e) { ws.bucket -= 1; return; }
+    ws.bucket -= msg && msg.t === 'vsig' ? 0.25 : 1; // сигнали голосу (ICE) йдуть пачками
     if (!msg || typeof msg !== 'object') return;
     try { handle(ws, msg); } catch (e) { console.error('Помилка обробки', e); send(ws, { t: 'error', msg: 'Помилка сервера.' }); }
   });
@@ -563,6 +677,7 @@ wss.on('connection', (ws) => {
     const m = room.members.get(ws.token);
     if (m && m.ws === ws) {
       m.ws = null; m.connected = false; m.discAt = Date.now();
+      if (m.voice) { m.voice = false; voiceUpdate(room, null); }
       room.actorKey = null;
       step(room);
     }

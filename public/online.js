@@ -51,15 +51,21 @@
     };
     ws.onmessage = (e) => {
       let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.t === 'vpeers' || m.t === 'vsig') { if (window.SekaVoice) window.SekaVoice.onMsg(m); return; }
       if (m.t === 'joined') {
         session = { room: m.room, token: m.token }; store.set('seka-online', session);
         history.replaceState(null, '', '?room=' + m.room);
+        if (window.SekaVoice) window.SekaVoice.onOpen();
+      } else if (m.t === 'chathist') {
+        chat.list = m.msgs || []; chat.seen = chat.list.length ? chat.list[chat.list.length - 1].id : 0; chat.unread = 0; renderChat(); renderTop();
+      } else if (m.t === 'chat') {
+        onChat(m.m);
       } else if (m.t === 'state') {
-        V = m; ui.recvAt = Date.now(); render(); checkVersion();
+        V = m; ui.recvAt = Date.now(); render(); checkVersion(); anteVoteUI();
         // господар: запам'ятовуємо налаштування столу, щоб наступний стіл створився з ними
         if (m.host && m.settings) store.set('seka-settings', m.settings);
       } else if (m.t === 'error') {
-        if (m.code === 'noroom') { session = null; store.set('seka-online', null); V = null; render(); }
+        if (m.code === 'noroom') { session = null; chat.list = []; chat.unread = 0; setChat(false); store.set('seka-online', null); V = null; render(); }
         if (m.code === 'replaced') { stopped = true; setConn('Цей стіл відкрито в іншій вкладці. Оновіть сторінку, щоб грати тут.'); }
         toast(m.msg);
       }
@@ -76,6 +82,7 @@
   let toastT = null;
   function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3500); }
   setInterval(() => send({ t: 'ping' }), 25000);
+  if (window.SekaVoice) window.SekaVoice.init({ send, toast });
 
   /* ---------- Картки ---------- */
   function cardHTML(c, i, flip1) {
@@ -93,6 +100,7 @@
 
   /* ---------- Екрани ---------- */
   function render() {
+    if (window.SekaVoice) window.SekaVoice.setRoom(!!V);
     renderTop();
     if (!V) return renderHome();
     if (V.phase === 'lobby') return renderLobby();
@@ -108,13 +116,87 @@
     }
     h += '<button class="btn ghost hide-m" data-act="looks">Вигляд</button><button class="btn ghost hide-m" data-act="rules">Правила</button>';
     if (V) h += '<button class="btn ghost hide-m" data-act="menu">Меню</button>';
+    if (V) h += '<button class="icon-btn chat-btn" data-act="chatopen" aria-label="Чат' + (chat.unread ? ', нових: ' + chat.unread : '') + '" aria-pressed="' + !$('#chat').hidden + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a7 7 0 0 1-10.2 6.2L4 19.5l1.4-4.3A7 7 0 1 1 20 12z"></path></svg>' + (chat.unread ? '<i class="badge">' + (chat.unread > 9 ? '9+' : chat.unread) + '</i>' : '') + '</button>';
     // телефон: замість кнопок — журнал і меню іконками
     if (V && V.game) h += '<button class="icon-btn only-m" id="logBtn" data-act="logopen" aria-label="Журнал ходів" aria-pressed="' + document.body.classList.contains('log-open') + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"></path><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle></svg></button>';
     h += '<button class="icon-btn only-m" data-act="menu" aria-label="Меню"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>';
     $('#topActions').innerHTML = h;
     document.body.classList.toggle('in-game', !!(V && V.game));
     if (!(V && V.game)) document.body.classList.remove('log-open');
+    if (!V && !$('#chat').hidden) setChat(false);
   }
+
+  /* ---------- Чат ---------- */
+  const QUICK = ['👍', '😂', '🔥', '😮', '😡', '🤝', '👏', '🍀'];
+  const EMOJI = ['😀', '😂', '🤣', '😉', '😎', '🤔', '😮', '😱', '😡', '😭', '🥳', '😴', '🙈', '🤡', '😈', '🤑',
+    '👍', '👎', '👏', '🙌', '🤝', '💪', '🙏', '👀', '🔥', '💥', '💰', '💸', '🍀', '🎉', '❤️', '💔',
+    '♠️', '♥️', '♣️', '♦️', '🃏', '🎲', '🎰', '🏆', '😏', '🤞', '🫡', '🥶', '🤯', '🫠', '😬', '🥱'];
+  const chat = { list: [], unread: 0, seen: 0 };
+  const myKey = () => (session && session.token ? session.token.slice(0, 8) : '');
+  const isEmojiOnly = (t) => t.length <= 16 && /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F|\u200D|\s)+$/u.test(t);
+  const hhmm = (ts) => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  function chatLi(c) {
+    const li = document.createElement('li');
+    const mine = c.from === myKey();
+    li.className = 'cm' + (mine ? ' mine' : '') + (isEmojiOnly(c.text) ? ' big' : '');
+    const h = document.createElement('div'); h.className = 'cm-h';
+    h.textContent = (mine ? 'Ви' : c.name) + ' · ' + hhmm(c.ts);
+    const t = document.createElement('div'); t.className = 'cm-t'; t.textContent = c.text;
+    li.appendChild(h); li.appendChild(t);
+    return li;
+  }
+  function renderChat() {
+    const ol = $('#chatlist');
+    ol.innerHTML = '';
+    if (!chat.list.length) { const li = document.createElement('li'); li.className = 'cm-empty'; li.textContent = 'Поки тихо. Напишіть щось або надішліть емоджі.'; ol.appendChild(li); }
+    chat.list.forEach((c) => ol.appendChild(chatLi(c)));
+    ol.scrollTop = ol.scrollHeight;
+  }
+  function onChat(c) {
+    if (chat.list.some((x) => x.id === c.id)) return;
+    const open = !$('#chat').hidden;
+    chat.list.push(c); if (chat.list.length > 100) chat.list.shift();
+    if (open) {
+      const ol = $('#chatlist'), atEnd = ol.scrollHeight - ol.scrollTop - ol.clientHeight < 60;
+      const empty = ol.querySelector('.cm-empty'); if (empty) empty.remove();
+      ol.appendChild(chatLi(c));
+      if (atEnd || c.from === myKey()) ol.scrollTop = ol.scrollHeight;
+    } else if (c.from !== myKey()) { chat.unread++; renderTop(); }
+    // емоджі від інших спливає над столом, поки чат закрито
+    if (!open && c.from !== myKey() && isEmojiOnly(c.text)) flyEmoji(c);
+  }
+  function flyEmoji(c) {
+    const el = document.createElement('div');
+    el.className = 'fly-e'; el.style.left = (15 + Math.random() * 70) + '%';
+    const e = document.createElement('span'); e.textContent = c.text;
+    const n = document.createElement('small'); n.textContent = c.name;
+    el.appendChild(e); el.appendChild(n);
+    $('#fly').appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+  function setChat(open) {
+    const el = $('#chat');
+    el.hidden = !open;
+    document.body.classList.toggle('chat-open', open);
+    if (open) {
+      chat.unread = 0; renderChat();
+      if (!$('#chatquick').firstChild) $('#chatquick').innerHTML = QUICK.map((e) => '<button type="button" class="qe" data-act="chatquick" data-e="' + e + '" aria-label="Надіслати ' + e + '">' + e + '</button>').join('');
+      if (!$('#chatpick').firstChild) $('#chatpick').innerHTML = EMOJI.map((e) => '<button type="button" class="qe" data-act="chatadd" data-e="' + e + '">' + e + '</button>').join('');
+      if (window.matchMedia('(min-width: 761px)').matches) $('#chatin').focus();
+    } else $('#chatpick').hidden = true;
+    renderTop();
+  }
+  function sendChat(text) {
+    text = String(text || '').trim();
+    if (!text) return false;
+    send({ t: 'chat', text });
+    return true;
+  }
+  $('#chatform').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const i = $('#chatin');
+    if (sendChat(i.value)) { i.value = ''; $('#chatpick').hidden = true; }
+  });
 
   function renderHome() {
     ui.mode = 'home';
@@ -326,6 +408,7 @@
     if (!r) return '';
     const names = (ids) => ids.map(nameOf).join(' і ');
     if (r.type === 'fold') return nameOf(r.winners[0]) + ' забирає банк ' + r.amount + (r.viaCompare ? ': виграно звірку.' : ': решта спасувала.');
+    if (r.type === 'svara' && r.samovar) return 'Самовар: ' + names(r.tied) + ' розігрує весь виграш. Банк ' + V.game.pot + ' на столі.';
     if (r.type === 'svara' && r.proposed) return 'Свара за згодою: ' + names(r.tied) + '. Банк ' + V.game.pot + ' лишається на столі.';
     if (r.type === 'svara') return 'Свара' + (r.tied.length > 2 ? ' на ' + r.tied.length : '') + ': ' + names(r.tied) + (r.points ? ', по ' + r.points : '') + '. Банк ' + V.game.pot + ' лишається на столі.';
     if (r.type === 'gameover') return 'Гру зупинено: за столом менше двох гравців із фішками. Поповніть фішки або зачекайте на інших.';
@@ -348,6 +431,8 @@
     else if (g.phase === 'handover') { msg = resultText(); cls += ' win'; }
     else if (g.phase === 'svara') { msg = resultText(); cls += ' svara'; }
     else if (g.phase === 'gameover') msg = resultText();
+    const av = g.anteVote;
+    if (av) msg += ' · Голосування за ставку ' + av.v + ': ' + av.yes.length + ' з ' + av.voters.length + ' за';
     $('#msg').className = cls;
     $('#msg').innerHTML = esc(msg) + (g.phase === 'betting' || g.phase === 'offer' ? cdHTML() : '');
     // на телефоні — у центрі стола
@@ -420,20 +505,21 @@
     const g = V.game, m = me();
     if (g.phase === 'handover') {
       const ready = g.ready.includes(V.me);
-      return '<button class="btn primary" data-act="next"' + (ready ? ' disabled' : '') + '>' + (ready ? 'Чекаємо інших…' : 'Далі') + '</button>' +
+      return (g.canSamovar ? '<div class="hint">Можна не забирати ' + g.result.amount + ', а розіграти весь банк: Самовар.</div><button class="btn" data-act="samovar">Самовар · ' + g.result.amount + '</button>' : '') +
+        '<button class="btn primary" data-act="next"' + (ready ? ' disabled' : '') + '>' + (ready ? 'Чекаємо інших…' : 'Далі') + '</button>' +
         '<div class="hint">Наступна роздача почнеться, коли всі натиснуть «Далі»' + (endAt() ? ', або сама за' + cdHTML() : '') + '.</div>';
     }
     if (g.phase === 'offer') {
       if (g.offer.to === V.me) {
-        return '<div class="hint">' + esc(nameOf(g.offer.from)) + ' поставив ' + (g.offer.paid || 0) + ' і пропонує свару: карти не звіряють, банк ' + g.pot + ' лишається, роздача починається заново. Відмовитесь — хід ваш.' + cdHTML() + '</div>' +
-          '<button class="btn primary" data-act="saccept">Погодитись</button><button class="btn" data-act="sdecline">Відмовитись</button>';
+        return '<div class="hint">' + esc(nameOf(g.offer.from)) + ' поставив ' + (g.offer.paid || 0) + ' і пропонує свару: карти не звіряють, банк ' + g.pot + ' лишається, роздача починається заново. Відмовитесь — той, хто пропонував, може підняти ставку, потім ходите ви.' + (g.offer.canAccept ? '' : ' Погодитися не можна: гравець, що відклав карти, має таку саму руку, свара була б проти нього.') + cdHTML() + '</div>' +
+          '<button class="btn primary" data-act="saccept"' + (g.offer.canAccept ? '' : ' disabled') + '>Погодитись</button><button class="btn" data-act="sdecline">Відмовитись</button>';
       }
       return '<div class="hint">Чекаємо відповіді: ' + esc(nameOf(g.offer.to)) + '…</div>';
     }
     if (g.phase === 'svara') {
       const sv = g.svara;
       if (sv && sv.candidates.includes(V.me)) {
-        return '<div class="hint">Можна вступити у свару, внісши половину банку: ' + sv.cost + '.' + cdHTML() + '</div>' +
+        return '<div class="hint">' + (sv.samovar ? 'Можна вступити в Самовар, внісши суму всього банку: ' : 'Можна вступити у свару, внісши половину банку: ') + sv.cost + '.' + cdHTML() + '</div>' +
           '<button class="btn primary" data-act="sjoin">Вступити за ' + sv.cost + '</button><button class="btn" data-act="spass">Пропустити</button>';
       }
       return '<div class="hint">Свара: чекаємо, хто ще вступить…' + cdHTML() + '</div>';
@@ -465,6 +551,7 @@
       return h;
     }
     h += '<button class="btn danger" data-act="fold">Пас</button>';
+    if (leg.keep) h += '<button class="btn primary" data-act="keep">Лишити ставку ' + g.level + '</button><div class="hint">Суперник відмовив у сварі. Можна підняти ставку або лишити як є.</div>';
     if (leg.call) h += '<button class="btn primary" data-act="call">Підтримати ' + g.level + '</button>';
     if (leg.raise) h += '<div class="group"><button class="btn small" data-act="rm" aria-label="Менше">−</button><button class="btn" data-act="raise">Підняти<b>' + ui.raiseAmt +
       '</b></button><button class="btn small" data-act="rp" aria-label="Більше">+</button></div>';
@@ -550,7 +637,7 @@
       case 'start': return send({ t: 'start' });
       case 'peekcard': return peekCard(Number(b.dataset.i));
       case 'look': ui.pendingPeek = -1; ui.shown = [true, true, true]; ui.handDeal = -1; return act('look');
-      case 'fold': case 'check': case 'call': case 'open': case 'allin': case 'svara': return act(a);
+      case 'fold': case 'check': case 'keep': case 'call': case 'open': case 'allin': case 'svara': return act(a);
       case 'dark': return act('dark', ui.darkAmt);
       case 'raise': return act('raise', ui.raiseAmt);
       case 'dm': case 'dp': case 'rm': case 'rp': return step(a);
@@ -568,9 +655,15 @@
         send({ t: 'rebuy', amount: v }); return closeModal();
       }
       case 'ante': return showAnte();
+      case 'antevote': { ui.voteModal = false; send({ t: 'antevote', yes: b.dataset.val === '1' }); return closeModal(); }
       case 'antepick': { $('#ante-in').value = b.dataset.val; return; }
       case 'anteapply': { send({ t: 'ante', v: Number($('#ante-in').value) }); return closeModal(); }
       case 'menu': return showMenu();
+      case 'chatopen': return setChat($('#chat').hidden);
+      case 'chatclose': return setChat(false);
+      case 'chatemoji': { const p = $('#chatpick'); p.hidden = !p.hidden; return; }
+      case 'chatquick': return void sendChat(b.dataset.e);
+      case 'chatadd': { const i = $('#chatin'); i.value += b.dataset.e; i.focus(); return; }
       case 'logopen': return setLog(!document.body.classList.contains('log-open'));
       case 'logclose': return setLog(false);
       case 'endgame': send({ t: 'end' }); return closeModal();
@@ -578,7 +671,7 @@
       case 'timers': return showTimers();
       case 'leave': {
         if (V && V.me !== null) send({ t: 'stand' });
-        session = null; store.set('seka-online', null); V = null; ui.mode = '';
+        session = null; store.set('seka-online', null); V = null; ui.mode = ''; chat.list = []; chat.unread = 0; setChat(false);
         history.replaceState(null, '', location.pathname);
         stopped = false; closeModal();
         try { ws.close(); } catch (x) { /* вже закрито */ }
@@ -609,6 +702,7 @@
     if (pk && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); peekCard(Number(pk.dataset.i)); return; }
     if (e.key === 'Enter' && e.target.id === 'hcode') { e.preventDefault(); document.querySelector('[data-act="joinroom"]').click(); }
     if (e.key === 'Escape' && !$('#modal').hidden) closeModal();
+    else if (e.key === 'Escape' && !$('#chat').hidden) setChat(false);
     else if (e.key === 'Escape' && document.body.classList.contains('log-open')) setLog(false);
   });
 
@@ -648,12 +742,28 @@
       '<div class="actions"><button class="btn" data-act="close">Скасувати</button><button class="btn primary" data-act="rebuy">Поповнити</button></div>');
   }
 
+  // Питання «Підняти базову ставку?»: з'являється в усіх, хто за столом і ще не відповів
+  function anteVoteUI() {
+    const a = V && V.game && V.game.anteVote;
+    const mine = a && V.me !== null && a.voters.includes(V.me) && !a.yes.includes(V.me) && !a.no.includes(V.me);
+    if (mine && ui.voteShown !== a.id) {
+      ui.voteShown = a.id;
+      openModal('<h2>Підняти базову ставку?</h2><p class="note">' + esc(nameOf(a.from)) + ' пропонує підняти базову ставку з <b>' + V.game.ante + '</b> до <b>' + a.v + '</b>. Вона діятиме з наступної роздачі, якщо погодяться всі за столом. Якщо хоч хтось відмовить чи не відповість, лишиться стара.</p>' +
+        '<div class="actions"><button class="btn danger" data-act="antevote" data-val="0">Ні</button><button class="btn primary" data-act="antevote" data-val="1">Так</button></div>');
+      ui.voteModal = true;
+    } else if (!mine && ui.voteModal) {
+      // голосування скінчилося або ви вже відповіли
+      ui.voteModal = false;
+      closeModal();
+    }
+  }
+
   function showAnte() {
     const g = V.game;
     openModal('<h2>Базова ставка</h2><div class="opt-row"><h3>Швидкий вибір</h3><div class="seg">' +
       [10, 20, 50, 100, 200, 500].map((v) => '<button type="button" data-act="antepick" data-val="' + v + '">' + v + '</button>').join('') + '</div></div>' +
       '<div class="opt-row"><h3>Своя сума</h3><input id="ante-in" class="field" type="number" min="1" step="1" value="' + (g.pendingAnte || g.ante) + '"></div>' +
-      '<p class="note">Зараз ' + g.ante + '. Нова ставка діє з наступної роздачі.</p>' +
+      '<p class="note">Зараз ' + g.ante + '. Нова ставка діє з наступної роздачі. Щоб підняти ставку, мають погодитися всі за столом: їх спитають «так чи ні». Зниження згоди не потребує.</p>' +
       '<div class="actions"><button class="btn" data-act="close">Скасувати</button><button class="btn primary" data-act="anteapply">Застосувати</button></div>');
   }
 
@@ -705,7 +815,6 @@
       '<tr><td>Три шістки (чисті б’ють шістки з джокерами)</td><td>36</td></tr>' +
       '<tr><td>Три тузи (чисті б’ють тузи з джокерами)</td><td>33</td></tr>' +
       '<tr><td>Максимальна масть</td><td>31–32</td></tr>' +
-      '<tr><td>Трійка (три однакові справжні карти)</td><td>30</td></tr>' +
       '<tr><td>Звичайні комбінації однієї масті</td><td>до 30</td></tr>' +
       '<tr><td>Два тузи (якщо господар увімкнув)</td><td>22</td></tr></table></div>' +
       '<div><h3>Торги</h3><ul>' +

@@ -31,12 +31,25 @@
   <div id="conn" class="conn" hidden></div>
   <main id="screen"></main>
 </div>
+<section id="chat" class="chat" hidden aria-label="Чат столу">
+  <div class="chat-head"><h2>Чат</h2><button class="icon-btn" data-act="chatclose" aria-label="Закрити чат"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+  <ol id="chatlist" class="chat-list" aria-live="polite"></ol>
+  <div class="chat-quick" id="chatquick"></div>
+  <div id="chatpick" class="chat-pick" hidden></div>
+  <form id="chatform" class="chat-form" autocomplete="off">
+    <button type="button" class="icon-btn" data-act="chatemoji" aria-label="Емоджі">😊</button>
+    <input id="chatin" class="field" type="text" maxlength="200" placeholder="Повідомлення…" enterkeyhint="send" aria-label="Повідомлення">
+    <button type="submit" class="btn small">Надіслати</button>
+  </form>
+</section>
+<div id="fly" class="fly" aria-hidden="true"></div>
 <div id="modal" class="modal" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="engine.js"></script>
 <script src="version.js"></script>
 <script src="config.js"></script>
+<script src="voice.js"></script>
 <script src="online.js"></script>
 </body>
 </html>

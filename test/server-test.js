@@ -17,6 +17,8 @@ function client(name) {
     c.ws.on('message', (d) => {
       const m = JSON.parse(d);
       c.msgs++;
+      if (m.t === 'chat') (c.chat = c.chat || []).push(m.m);
+      if (m.t === 'chathist') c.hist = m.msgs;
       if (m.t === 'state') { c.state = m; check(c); }
       else if (m.t === 'joined') { c.token = m.token; c.room = m.room; }
       else if (m.t === 'error') c.errors.push(m.msg);
@@ -119,6 +121,27 @@ function play(c) {
   await until(() => D.errors.length, 2000, 'помилка коду');
   assert(/не знайдено/.test(D.errors[0]));
 
+  // чат: бачать усі за столом, текст обрізається, порожнє ігнорується, часті повідомлення відсікаються
+  A.send({ t: 'chat', text: '  Привіт 👋  ' });
+  await until(() => [A, B, C].every((c) => c.chat && c.chat.length === 1), 2000, 'чат');
+  assert.strictEqual(B.chat[0].text, 'Привіт 👋');
+  assert.strictEqual(B.chat[0].name, 'Аннаscript');
+  A.send({ t: 'chat', text: 'надто швидко' });
+  await until(() => A.errors.length, 1000, 'ліміт частоти чату');
+  A.errors.length = 0;
+  await sleep(750);
+  A.send({ t: 'chat', text: '   ' }); A.send({ t: 'chat', text: 5 });
+  await sleep(750);
+  B.send({ t: 'chat', text: '😀'.repeat(300) });
+  await until(() => A.chat.length === 2, 2000, 'довге повідомлення');
+  assert.strictEqual(Array.from(A.chat[1].text).length, 200, 'довжина обмежена');
+  assert.strictEqual(A.chat.length, 2, 'порожні не доходять');
+  const E = client('Едік'); await E.connect();
+  E.send({ t: 'join', room: code, name: 'Едік' });
+  await until(() => E.hist, 2000, 'історія чату');
+  assert.strictEqual(E.hist.length, 2, 'новий гравець бачить історію');
+  E.ws.close();
+
   // лише господар міняє налаштування і починає
   B.send({ t: 'settings', chips: 50 });
   B.send({ t: 'start' });
@@ -207,6 +230,55 @@ function play(c) {
   A.send({ t: 'settings', turnTime: 45, svaraTime: 15, pauseTime: 5 });
   await until(() => A.state.settings.turnTime === 45 && A.state.game.left > 0, 2000, 'новий таймер');
   console.log('Таймери господаря: ок');
+
+  // підвищення базової ставки: потрібна згода всіх за столом, зниження — ні
+  {
+    const seated = players.filter((c) => c.state && c.state.me !== null && !c.state.game.players[c.state.me].sittingOut);
+    const others = seated.filter((c) => c !== A);
+    const ante0 = A.state.game.ante, up = ante0 + 10;
+    A.send({ t: 'ante', v: up });
+    await until(() => A.state.game.anteVote, 2000, 'голосування почалось');
+    assert.strictEqual(A.state.game.anteVote.v, up);
+    others.slice(1).forEach((c) => c.send({ t: 'antevote', yes: true }));
+    await sleep(100);
+    assert(!A.state.game.pendingAnte || A.state.game.pendingAnte === ante0, 'без згоди всіх ставка не міняється');
+    others[0].send({ t: 'antevote', yes: false });
+    await until(() => !A.state.game.anteVote, 2000, 'голосування закрито');
+    assert(A.state.log.some((l) => /не прийнято: проти/.test(l.t)), 'відмову видно в журналі');
+    assert.notStrictEqual(A.state.game.pendingAnte, up, 'відмова: ставка не підвищена');
+    A.send({ t: 'ante', v: up });
+    await until(() => A.state.game.anteVote, 2000, 'друге голосування');
+    others.forEach((c) => c.send({ t: 'antevote', yes: true }));
+    await until(() => !A.state.game.anteVote, 2000, 'усі погодились');
+    assert(A.state.game.pendingAnte === up || A.state.game.ante === up, 'усі погодились: ставка підвищена');
+    A.send({ t: 'ante', v: ante0 });
+    await until(() => A.state.game.ante === ante0 && !A.state.game.pendingAnte, 2000, 'зниження без голосування');
+    assert(!A.state.game.anteVote);
+    A.send({ t: 'ante', v: up });
+    await until(() => A.state.game.anteVote, 2000, 'третє голосування');
+    await until(() => !A.state.game.anteVote, 3000, 'таймаут голосування');
+    assert(A.state.log.some((l) => /не відповіли/.test(l.t)), 'без відповіді = відмова');
+    console.log('Голосування за ставку: ок');
+  }
+
+  // голос: сервер лише передає сигнали між тими, хто увімкнув голос
+  const vmsgs = { A: [], B: [], C: [] };
+  for (const [k, c] of [['A', A], ['B', B], ['C', C]]) c.ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'vpeers' || m.t === 'vsig') vmsgs[k].push(m); });
+  A.send({ t: 'voice', on: true });
+  await until(() => vmsgs.A.length === 1, 2000, 'голос A');
+  B.send({ t: 'voice', on: true });
+  await until(() => vmsgs.B.length === 1 && vmsgs.A.length === 2, 2000, 'голос B');
+  assert.strictEqual(vmsgs.B[0].joined, vmsgs.B[0].me, 'новачок отримує joined=me');
+  assert.strictEqual(vmsgs.B[0].peers.length, 1);
+  assert.strictEqual(vmsgs.A[1].peers[0].id, vmsgs.B[0].me);
+  C.send({ t: 'vsig', to: vmsgs.A[0].me, d: { sdp: { type: 'offer', sdp: 'x' } } }); // C без голосу: ігнорується
+  B.send({ t: 'vsig', to: vmsgs.A[0].me, d: { sdp: { type: 'offer', sdp: 'x' } } });
+  await until(() => vmsgs.A.some((m) => m.t === 'vsig'), 2000, 'сигнал B→A');
+  assert.strictEqual(vmsgs.A.filter((m) => m.t === 'vsig').length, 1);
+  assert.strictEqual(vmsgs.A.find((m) => m.t === 'vsig').from, vmsgs.B[0].me);
+  B.ws.close();
+  await until(() => vmsgs.A.length >= 4 && vmsgs.A[vmsgs.A.length - 1].peers.length === 0, 2000, 'B вийшов з голосу');
+  console.log('Голос: ок');
 
   // господар завершує гру → лобі
   A.send({ t: 'end' });

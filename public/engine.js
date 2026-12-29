@@ -28,7 +28,7 @@
   /**
    * Оцінка руки з трьох карт.
    * strength — число для порівняння: 36 три шістки, 33 три тузи,
-   * 32/31 максимальна масть, 30.5 трійка, далі звичайні очки.
+   * 32/31 максимальна масть, далі звичайні очки.
    */
   function evaluate(hand, opt) {
     const twoAces = !opt || opt.twoAces !== false;
@@ -53,12 +53,6 @@
       let sum = 11 * jokers.length, cnt = jokers.length;
       for (const c of norm) if (c.s === s) { sum += pts(c); cnt++; }
       if (sum > best) { best = sum; bestCnt = cnt; }
-    }
-
-    // Трійка лише з трьох справжніх однакових карт: джокер трійку не збирає (К + К + джокер = 21)
-    const trips = jokers.length === 0 && norm.every((c) => c.r === norm[0].r);
-    if (trips && 30.5 > best) {
-      return { strength: 30.5, points: 30, kind: 'trips', label: 'Трійка' };
     }
 
     if (twoAces && jokers.length === 0 && norm.filter((c) => c.r === 14).length === 2 && best < 22) {
@@ -178,6 +172,7 @@
     S.evals = {};
     S.result = null;
     S.svara = null;
+    S.afterDecline = null;
     S.reveal = [];
     S.endShown = [];
     S.opened = []; // чиї карти відкривали у звірці чи ва-банку: після роздачі їх бачать усі
@@ -216,6 +211,13 @@
     const p = S.players[S.turn];
     const L = S.level, A = S.ante;
     const out = { fold: true };
+    if (S.afterDecline === p.id) {
+      // Суперник відмовив у сварі: той, хто пропонував, ще може підняти ставку або лишити як є
+      out.keep = true;
+      if (p.chips >= L + A) out.raise = { min: L + A, max: p.chips };
+      out.target = prevIn(S, p.id);
+      return out;
+    }
     if (!p.looked) {
       out.look = true;
       // Втемну — лише першим ходом (на першому колі) і один раз: ставка не менша за ставку кола,
@@ -265,6 +267,17 @@
     const p = S.players[S.turn];
     const leg = getLegal(S);
     const L = S.level;
+    const wasDecline = S.afterDecline === p.id;
+    if (wasDecline) {
+      if (a.type !== 'keep' && a.type !== 'raise' && a.type !== 'fold') return false;
+      if (a.type === 'raise') { const r = Math.round(a.amount); if (!leg.raise || !(r >= leg.raise.min && r <= leg.raise.max)) return false; }
+      S.afterDecline = null;
+      if (a.type === 'keep') {
+        p.last = 'лишає ставку';
+        log(S, p.name + ' ' + verb(p, 'лишає', 'лишаєте') + ' ставку ' + L + ' після відмови у сварі.', 'sys');
+        return after(S);
+      }
+    }
 
     switch (a.type) {
       case 'look':
@@ -555,14 +568,14 @@
     const part = S.svara.tied.concat(S.svara.joined).sort((a, b) => a - b);
     if (part.length < 2) {
       // Ніхто не вступив у свару, яку оголосили після перемоги: банк іде переможцю
-      const w = S.players[part[0]];
+      const w = S.players[part[0]], sam = !!S.svara.samovar;
       const amount = award(S, w);
       S.result = { type: 'fold', winners: [w.id], amount };
       S.reveal = [];
       S.evals = {};
       S.svara = null;
       S.phase = 'handover';
-      log(S, 'Ніхто не вступив у свару. ' + w.name + ' ' + verb(w, 'забирає', 'забираєте') + ' банк ' + amount + '.', 'win');
+      log(S, (sam ? 'Ніхто не вступив у Самовар. ' : 'Ніхто не вступив у свару. ') + w.name + ' ' + verb(w, 'забирає', 'забираєте') + ' банк ' + amount + '.', 'win');
       return true;
     }
     startHand(S, part);
@@ -572,16 +585,28 @@
   // Відповідь на пропозицію свари. Згода: карти не відкриваються, банк лишається на столі,
   // двоє грають нову роздачу безкоштовно, решта може вступити за половину банку.
   // Відмова: торги тривають, хід лишається в того, хто пропонував.
+  // Той, чия рука дорівнює руці гравця, що вже відклав карти (рівна звірка), не може сам погодитися на свару:
+  // відкладені карти вже «в грі» проти нього, тож свару на двох йому не віддадуть
+  function canAcceptSvara(S) {
+    if (S.phase !== 'offer' || !S.offer) return false;
+    const t = S.players[S.offer.to];
+    const st = evaluate(t.hand, { twoAces: S.twoAces }).strength;
+    return !S.players.some((q) => q.id !== t.id && q.folded && q.claim !== null && q.claim === st);
+  }
+
   function respondSvara(S, accept) {
     if (S.phase !== 'offer' || !S.offer) return false;
+    if (accept && !canAcceptSvara(S)) return false;
     const f = S.players[S.offer.from], t = S.players[S.offer.to];
     S.offer = null;
     if (!accept) {
       // відмова: ставка того, хто пропонував, лишається в банку, хід переходить до того, хто відмовив
       S.phase = 'betting';
-      log(S, t.name + ' ' + verb(t, 'відхиляє', 'відхиляєте') + ' свару. Хід переходить до ' + (you(t) ? 'вас' : 'гравця ' + t.name) + '.', 'sys');
+      log(S, t.name + ' ' + verb(t, 'відхиляє', 'відхиляєте') + ' свару. ' + (you(f) ? 'Ви можете' : f.name + ' може') + ' підняти ставку, а потім ходить ' + (you(t) ? 'ви' : t.name) + '.', 'sys');
+      // той, хто пропонував, ще може підняти ставку (або лишити як є), потім ходить той, хто відмовив
       S.turn = f.id;
-      return after(S);
+      S.afterDecline = f.id;
+      return true;
     }
     const tied = [f.id, t.id].sort((x, y) => x - y);
     S.reveal = [];
@@ -599,6 +624,27 @@
     v = Math.round(Number(v));
     if (!(v >= 1) || v > 100000) return false;
     S.pendingAnte = v === S.ante ? null : v;
+    return true;
+  }
+
+  // Самовар: переможець роздачі замість того, щоб забрати виграш, лишає весь банк на столі й розігрує його.
+  // Вступ інших: повна сума банку на момент оголошення (рішення користувача) задає S.svara.cost.
+  function canSamovar(S, id) {
+    const r = S.result, p = S.players[id];
+    return S.phase === 'handover' && !!r && r.type === 'fold' && r.winners[0] === id && r.amount > 0 && !!p && p.chips >= r.amount;
+  }
+
+  function samovar(S, id) {
+    if (!canSamovar(S, id)) return false;
+    const w = S.players[id], amount = S.result.amount;
+    w.chips -= amount; S.pot += amount;
+    S.players.forEach((p) => { p.paid = 0; p.allIn = false; p.claim = null; });
+    S.carry = S.pot;
+    S.reveal = []; S.evals = {};
+    S.result = { type: 'svara', samovar: true, tied: [id], evals: {}, points: 0 };
+    S.svara = { tied: [id], joined: [], passed: [], cost: S.pot, samovar: true };
+    S.phase = 'svara';
+    log(S, w.name + ' ' + verb(w, 'оголошує', 'оголошуєте') + ' Самовар: виграш ' + amount + ' лишається на столі, банк ' + S.pot + '. Решта може вступити за ' + S.svara.cost + '.', 'svara');
     return true;
   }
 
@@ -631,7 +677,7 @@
   const api = {
     SUITS, LABEL, makeDeck, shuffle, isJoker, pts, evaluate,
     newGame, startHand, act, peek, getLegal, canOpen, remaining, rightOf: prevIn,
-    svaraCandidates, svaraJoin, svaraPass, svaraStart, nextHand, respondSvara, setAnte, rebuy, resume
+    canAcceptSvara, svaraCandidates, svaraJoin, svaraPass, svaraStart, canSamovar, samovar, nextHand, respondSvara, setAnte, rebuy, resume
   };
   root.Seka = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

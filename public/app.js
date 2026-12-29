@@ -157,6 +157,9 @@
     if (r.type === 'svara' && r.proposed) {
       return 'Свара за згодою! Карти не звіряли, банк ' + S.pot + ' лишається на столі. Безкоштовно грають: ' + names(r.tied) + '.';
     }
+    if (r.type === 'svara' && r.samovar) {
+      return 'Самовар! ' + names(r.tied) + (isYou(S.players[r.tied[0]]) ? ' розігруєте' : ' розігрує') + ' весь виграш. Банк ' + S.pot + ' на столі.';
+    }
     if (r.type === 'svara') {
       return 'Свара' + (r.tied.length > 2 ? ' на ' + r.tied.length : '') + '! ' + names(r.tied) + ': порівну, по ' + r.points + '. Банк ' + S.pot + ' лишається на столі.';
     }
@@ -262,7 +265,10 @@
 
   function controlsInner() {
     const me = S.players[H];
-    if (S.phase === 'handover') return '<button class="btn primary" data-act="next">Наступна роздача</button>';
+    if (S.phase === 'handover') {
+      return (E.canSamovar(S, H) ? '<div class="hint">Можна не забирати ' + S.result.amount + ', а розіграти весь банк: Самовар.</div><button class="btn" data-act="samovar">Самовар · ' + S.result.amount + '</button>' : '') +
+        '<button class="btn primary" data-act="next">Наступна роздача</button>';
+    }
     if (S.phase === 'offer') return offerControls();
     if (S.phase === 'svara') return svaraControls();
     if (S.phase !== 'betting') return '';
@@ -293,6 +299,7 @@
       return h;
     }
     h += '<button class="btn danger" data-act="fold">Пас</button>';
+    if (leg.keep) h += '<button class="btn primary" data-act="keep">Лишити ставку ' + S.level + '</button><div class="hint">Суперник відмовив у сварі. Можна підняти ставку або лишити як є.</div>';
     if (leg.call) h += '<button class="btn primary" data-act="call">Підтримати ' + S.level + '</button>';
     if (leg.raise) {
       h += '<div class="group"><button class="btn small" data-act="rm" aria-label="Менше">−</button>' +
@@ -318,8 +325,8 @@
     const o = S.offer;
     if (o.to === H) {
       return '<div class="hint">' + nameOf(o.from) + ' поставив ' + (o.paid || 0) + ' і пропонує свару: карти не звіряють, банк ' + S.pot +
-        ' лишається, роздача починається заново. Відмовитесь — хід ваш. Погоджуєтесь?</div>' +
-        '<button class="btn primary" data-act="saccept">Погодитись</button>' +
+        ' лишається, роздача починається заново. Відмовитесь — той, хто пропонував, може підняти ставку, потім ходите ви. ' + (E.canAcceptSvara(S) ? 'Погоджуєтесь?' : 'Погодитися не можна: гравець, що відклав карти, має таку саму руку.') + '</div>' +
+        '<button class="btn primary" data-act="saccept"' + (E.canAcceptSvara(S) ? '' : ' disabled') + '>Погодитись</button>' +
         '<button class="btn" data-act="sdecline">Відмовитись</button>';
     }
     return '<div class="hint">Чекаємо відповіді: ' + nameOf(o.to) + '…</div>';
@@ -338,11 +345,11 @@
     const me = S.players[H];
     const cand = E.svaraCandidates(S).includes(me);
     if (cand) {
-      return '<div class="hint">Можна вступити у свару, внісши половину банку: ' + sv.cost + '.</div>' +
+      return '<div class="hint">' + (sv.samovar ? 'Можна вступити в Самовар, внісши суму всього банку: ' : 'Можна вступити у свару, внісши половину банку: ') + sv.cost + '.</div>' +
         '<button class="btn primary" data-act="sjoin">Вступити за ' + sv.cost + '</button>' +
         '<button class="btn" data-act="spass">Пропустити</button>';
     }
-    return '<button class="btn primary" data-act="sgo">Розіграти свару</button>';
+    return '<button class="btn primary" data-act="sgo">' + (sv.samovar ? 'Розіграти Самовар' : 'Розіграти свару') + '</button>';
   }
 
   function renderLog() {
@@ -443,6 +450,7 @@
       case 'fold': return humanAct({ type: 'fold' });
       case 'check': return humanAct({ type: 'check' });
       case 'call': return humanAct({ type: 'call' });
+      case 'keep': return humanAct({ type: 'keep' });
       case 'open': return humanAct({ type: 'open' });
       case 'allin': return humanAct({ type: 'allin' });
       case 'rebuy': return doRebuy();
@@ -450,6 +458,7 @@
       case 'raise': return humanAct({ type: 'raise', amount: ui.raiseAmt });
       case 'dm': case 'dp': case 'rm': case 'rp': return step(a);
       case 'next': E.nextHand(S); return startRound();
+      case 'samovar': E.samovar(S, H); return startRound();
       case 'svara': return humanAct({ type: 'svara' });
       case 'saccept': return answerOffer(true);
       case 'sdecline': return answerOffer(false);
@@ -621,7 +630,6 @@
       '<tr><td>Три шістки. Шістки з джокерами теж 36, але чисті три шістки їх б’ють</td><td>36</td></tr>' +
       '<tr><td>Три тузи. Тузи з джокерами теж 33, але чисті три тузи їх б’ють</td><td>33</td></tr>' +
       '<tr><td>Максимальна масть: туз або джокер + дві картинки чи десятки</td><td>31–32</td></tr>' +
-      '<tr><td>Трійка (три однакові справжні карти, без джокерів), б’є звичайні 30 однієї масті</td><td>30</td></tr>' +
       '<tr><td>Звичайні комбінації однієї масті</td><td>до 30</td></tr>' +
       '<tr><td>Два тузи (за домовленістю), навіть різних мастей</td><td>22</td></tr></table></div>' +
       '<div><h3>Торги</h3><ul>' +
