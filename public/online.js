@@ -51,9 +51,11 @@
     };
     ws.onmessage = (e) => {
       let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.t === 'vpeers' || m.t === 'vsig') { if (window.SekaVoice) window.SekaVoice.onMsg(m); return; }
       if (m.t === 'joined') {
         session = { room: m.room, token: m.token }; store.set('seka-online', session);
         history.replaceState(null, '', '?room=' + m.room);
+        if (window.SekaVoice) window.SekaVoice.onOpen();
       } else if (m.t === 'state') {
         V = m; ui.recvAt = Date.now(); render(); checkVersion();
         // господар: запам'ятовуємо налаштування столу, щоб наступний стіл створився з ними
@@ -76,6 +78,7 @@
   let toastT = null;
   function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 3500); }
   setInterval(() => send({ t: 'ping' }), 25000);
+  if (window.SekaVoice) window.SekaVoice.init({ send, toast });
 
   /* ---------- Картки ---------- */
   function cardHTML(c, i, flip1) {
@@ -93,6 +96,7 @@
 
   /* ---------- Екрани ---------- */
   function render() {
+    if (window.SekaVoice) window.SekaVoice.setRoom(!!V);
     renderTop();
     if (!V) return renderHome();
     if (V.phase === 'lobby') return renderLobby();

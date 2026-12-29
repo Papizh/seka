@@ -208,6 +208,25 @@ function play(c) {
   await until(() => A.state.settings.turnTime === 45 && A.state.game.left > 0, 2000, 'новий таймер');
   console.log('Таймери господаря: ок');
 
+  // голос: сервер лише передає сигнали між тими, хто увімкнув голос
+  const vmsgs = { A: [], B: [], C: [] };
+  for (const [k, c] of [['A', A], ['B', B], ['C', C]]) c.ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'vpeers' || m.t === 'vsig') vmsgs[k].push(m); });
+  A.send({ t: 'voice', on: true });
+  await until(() => vmsgs.A.length === 1, 2000, 'голос A');
+  B.send({ t: 'voice', on: true });
+  await until(() => vmsgs.B.length === 1 && vmsgs.A.length === 2, 2000, 'голос B');
+  assert.strictEqual(vmsgs.B[0].joined, vmsgs.B[0].me, 'новачок отримує joined=me');
+  assert.strictEqual(vmsgs.B[0].peers.length, 1);
+  assert.strictEqual(vmsgs.A[1].peers[0].id, vmsgs.B[0].me);
+  C.send({ t: 'vsig', to: vmsgs.A[0].me, d: { sdp: { type: 'offer', sdp: 'x' } } }); // C без голосу: ігнорується
+  B.send({ t: 'vsig', to: vmsgs.A[0].me, d: { sdp: { type: 'offer', sdp: 'x' } } });
+  await until(() => vmsgs.A.some((m) => m.t === 'vsig'), 2000, 'сигнал B→A');
+  assert.strictEqual(vmsgs.A.filter((m) => m.t === 'vsig').length, 1);
+  assert.strictEqual(vmsgs.A.find((m) => m.t === 'vsig').from, vmsgs.B[0].me);
+  B.ws.close();
+  await until(() => vmsgs.A.length >= 4 && vmsgs.A[vmsgs.A.length - 1].peers.length === 0, 2000, 'B вийшов з голосу');
+  console.log('Голос: ок');
+
   // господар завершує гру → лобі
   A.send({ t: 'end' });
   await until(() => A.state.phase === 'lobby', 2000, 'кінець гри');

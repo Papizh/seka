@@ -199,6 +199,16 @@ function viewFor(room, token) {
 function send(ws, obj) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
 }
+/* ---------- Голос: сервер лише передає сигнали WebRTC, звук іде напряму між гравцями ---------- */
+function voicePeers(room) {
+  return [...room.members.values()].filter((x) => x.voice && x.ws).map((x) => ({ id: x.vid, name: x.name }));
+}
+function voiceUpdate(room, joined) {
+  const peers = voicePeers(room);
+  for (const x of room.members.values()) {
+    if (x.voice && x.ws) send(x.ws, { t: 'vpeers', me: x.vid, joined: joined || null, peers: peers.filter((p) => p.id !== x.vid) });
+  }
+}
 function broadcast(room) {
   for (const [tk, m] of room.members) if (m.ws) send(m.ws, viewFor(room, tk));
 }
@@ -361,13 +371,13 @@ function handle(ws, msg) {
       if (!name) return send(ws, { t: 'error', msg: 'Вкажіть ім’я.' });
       if (room.members.size >= MAX_MEMBERS) return send(ws, { t: 'error', msg: 'За цим столом забагато людей.' });
       tok = crypto.randomBytes(16).toString('hex');
-      room.members.set(tok, { token: tok, name, seat: null, ws: null, connected: false, sitOut: false, discAt: 0 });
+      room.members.set(tok, { token: tok, vid: crypto.randomBytes(4).toString('hex'), voice: false, name, seat: null, ws: null, connected: false, sitOut: false, discAt: 0 });
       if (!room.hostToken) room.hostToken = tok;
     }
     // це з'єднання вже було за іншим столом: відходимо звідти
     if (ws.room && (ws.room !== room || ws.token !== tok)) {
       const old = ws.room, om = old.members.get(ws.token);
-      if (om && om.ws === ws) { om.ws = null; om.connected = false; om.discAt = Date.now(); old.actorKey = null; step(old); }
+      if (om && om.ws === ws) { om.ws = null; om.connected = false; om.discAt = Date.now(); if (om.voice) { om.voice = false; voiceUpdate(old, null); } old.actorKey = null; step(old); }
     }
     const m = room.members.get(tok);
     if (m.ws && m.ws !== ws) { send(m.ws, { t: 'error', msg: 'Ви відкрили цей стіл в іншій вкладці.', code: 'replaced' }); m.ws.room = null; m.ws.close(); }
@@ -396,6 +406,19 @@ function handle(ws, msg) {
 
   switch (t) {
     case 'ping': return send(ws, { t: 'pong' });
+
+    case 'voice': {
+      const on = !!msg.on;
+      if (m.voice === on) { if (on) voiceUpdate(room, null); return; }
+      m.voice = on;
+      return voiceUpdate(room, on ? m.vid : null);
+    }
+    case 'vsig': {
+      if (!m.voice || typeof msg.to !== 'string' || !msg.d || typeof msg.d !== 'object') return;
+      const to = [...room.members.values()].find((x) => x.vid === msg.to && x.voice && x.ws);
+      if (to) send(to.ws, { t: 'vsig', from: m.vid, d: msg.d });
+      return;
+    }
 
     case 'sit': {
       const i = int(msg.seat);
@@ -543,7 +566,7 @@ function handle(ws, msg) {
 
 /* ---------- WebSocket ---------- */
 // WebSocket на окремому шляху /ws: так його не перехоплюють статичні файли на хостингу (Netlify)
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16384 });
 wss.on('connection', (ws) => {
   ws.room = null; ws.token = null; ws.bucket = 40; ws.at = Date.now();
   ws.on('message', (data) => {
@@ -551,9 +574,9 @@ wss.on('connection', (ws) => {
     const now = Date.now();
     ws.bucket = Math.min(40, ws.bucket + ((now - ws.at) / 1000) * 8); ws.at = now;
     if (ws.bucket < 1) return;
-    ws.bucket -= 1;
     let msg;
-    try { msg = JSON.parse(data); } catch (e) { return; }
+    try { msg = JSON.parse(data); } catch (e) { ws.bucket -= 1; return; }
+    ws.bucket -= msg && msg.t === 'vsig' ? 0.25 : 1; // сигнали голосу (ICE) йдуть пачками
     if (!msg || typeof msg !== 'object') return;
     try { handle(ws, msg); } catch (e) { console.error('Помилка обробки', e); send(ws, { t: 'error', msg: 'Помилка сервера.' }); }
   });
@@ -563,6 +586,7 @@ wss.on('connection', (ws) => {
     const m = room.members.get(ws.token);
     if (m && m.ws === ws) {
       m.ws = null; m.connected = false; m.discAt = Date.now();
+      if (m.voice) { m.voice = false; voiceUpdate(room, null); }
       room.actorKey = null;
       step(room);
     }
