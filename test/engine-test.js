@@ -48,5 +48,15 @@ for (let g = 0; g < 60; g++) {
     if (S.phase === 'handover') E.nextHand(S);
   }
 }
+// Комбінації «Трійка» немає: три дев'ятки різних мастей — це лише 9 очок
+{
+  const c = (r, s) => ({ r, s });
+  const e = E.evaluate([c(9, '♣'), c(9, '♠'), c(9, '♦')]);
+  assert.strictEqual(e.points, 9);
+  assert.strictEqual(e.kind, 'points');
+  assert.strictEqual(E.evaluate([c(10, '♥'), c(10, '♦'), c(10, '♣')]).points, 10);
+  assert.strictEqual(E.evaluate([c(6, '♥'), c(6, '♦'), c(6, '♣')]).points, 36, 'три шістки лишаються');
+  assert.strictEqual(E.evaluate([c(14, '♥'), c(14, '♦'), c(14, '♣')]).points, 33, 'три тузи лишаються');
+}
 assert(checked > 100);
 console.log('РУШІЙ: УСЕ ГАРАЗД. Роздач:', hands, '| ходів, де звірка доступна:', checked);

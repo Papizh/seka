@@ -28,7 +28,7 @@
   /**
    * Оцінка руки з трьох карт.
    * strength — число для порівняння: 36 три шістки, 33 три тузи,
-   * 32/31 максимальна масть, 30.5 трійка, далі звичайні очки.
+   * 32/31 максимальна масть, далі звичайні очки.
    */
   function evaluate(hand, opt) {
     const twoAces = !opt || opt.twoAces !== false;
@@ -53,12 +53,6 @@
       let sum = 11 * jokers.length, cnt = jokers.length;
       for (const c of norm) if (c.s === s) { sum += pts(c); cnt++; }
       if (sum > best) { best = sum; bestCnt = cnt; }
-    }
-
-    // Трійка лише з трьох справжніх однакових карт: джокер трійку не збирає (К + К + джокер = 21)
-    const trips = jokers.length === 0 && norm.every((c) => c.r === norm[0].r);
-    if (trips && 30.5 > best) {
-      return { strength: 30.5, points: 30, kind: 'trips', label: 'Трійка' };
     }
 
     if (twoAces && jokers.length === 0 && norm.filter((c) => c.r === 14).length === 2 && best < 22) {
