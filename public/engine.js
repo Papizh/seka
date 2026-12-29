@@ -572,8 +572,18 @@
   // Відповідь на пропозицію свари. Згода: карти не відкриваються, банк лишається на столі,
   // двоє грають нову роздачу безкоштовно, решта може вступити за половину банку.
   // Відмова: торги тривають, хід лишається в того, хто пропонував.
+  // Той, чия рука дорівнює руці гравця, що вже відклав карти (рівна звірка), не може сам погодитися на свару:
+  // відкладені карти вже «в грі» проти нього, тож свару на двох йому не віддадуть
+  function canAcceptSvara(S) {
+    if (S.phase !== 'offer' || !S.offer) return false;
+    const t = S.players[S.offer.to];
+    const st = evaluate(t.hand, { twoAces: S.twoAces }).strength;
+    return !S.players.some((q) => q.id !== t.id && q.folded && q.claim !== null && q.claim === st);
+  }
+
   function respondSvara(S, accept) {
     if (S.phase !== 'offer' || !S.offer) return false;
+    if (accept && !canAcceptSvara(S)) return false;
     const f = S.players[S.offer.from], t = S.players[S.offer.to];
     S.offer = null;
     if (!accept) {
@@ -631,7 +641,7 @@
   const api = {
     SUITS, LABEL, makeDeck, shuffle, isJoker, pts, evaluate,
     newGame, startHand, act, peek, getLegal, canOpen, remaining, rightOf: prevIn,
-    svaraCandidates, svaraJoin, svaraPass, svaraStart, nextHand, respondSvara, setAnte, rebuy, resume
+    canAcceptSvara, svaraCandidates, svaraJoin, svaraPass, svaraStart, nextHand, respondSvara, setAnte, rebuy, resume
   };
   root.Seka = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -116,6 +116,7 @@
   // Чи погоджується бот на запропоновану свару: слабка рука радше погодиться, сильна відмовить
   function respondSvara(S, id) {
     const p = S.players[id];
+    if (!E.canAcceptSvara(S)) return false;
     const eq = p.looked ? winProb(S, p.hand, 1, 140) : 0.5;
     const base = eq < 0.4 ? 0.75 : eq < 0.6 ? 0.35 : 0.08;
     return S.rng() < base * (0.7 + p.persona.join);

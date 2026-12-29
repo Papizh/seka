@@ -425,8 +425,8 @@
     }
     if (g.phase === 'offer') {
       if (g.offer.to === V.me) {
-        return '<div class="hint">' + esc(nameOf(g.offer.from)) + ' поставив ' + (g.offer.paid || 0) + ' і пропонує свару: карти не звіряють, банк ' + g.pot + ' лишається, роздача починається заново. Відмовитесь — хід ваш.' + cdHTML() + '</div>' +
-          '<button class="btn primary" data-act="saccept">Погодитись</button><button class="btn" data-act="sdecline">Відмовитись</button>';
+        return '<div class="hint">' + esc(nameOf(g.offer.from)) + ' поставив ' + (g.offer.paid || 0) + ' і пропонує свару: карти не звіряють, банк ' + g.pot + ' лишається, роздача починається заново. Відмовитесь — хід ваш.' + (g.offer.canAccept ? '' : ' Погодитися не можна: гравець, що відклав карти, має таку саму руку, свара була б проти нього.') + cdHTML() + '</div>' +
+          '<button class="btn primary" data-act="saccept"' + (g.offer.canAccept ? '' : ' disabled') + '>Погодитись</button><button class="btn" data-act="sdecline">Відмовитись</button>';
       }
       return '<div class="hint">Чекаємо відповіді: ' + esc(nameOf(g.offer.to)) + '…</div>';
     }

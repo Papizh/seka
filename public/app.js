@@ -318,8 +318,8 @@
     const o = S.offer;
     if (o.to === H) {
       return '<div class="hint">' + nameOf(o.from) + ' поставив ' + (o.paid || 0) + ' і пропонує свару: карти не звіряють, банк ' + S.pot +
-        ' лишається, роздача починається заново. Відмовитесь — хід ваш. Погоджуєтесь?</div>' +
-        '<button class="btn primary" data-act="saccept">Погодитись</button>' +
+        ' лишається, роздача починається заново. Відмовитесь — хід ваш. ' + (E.canAcceptSvara(S) ? 'Погоджуєтесь?' : 'Погодитися не можна: гравець, що відклав карти, має таку саму руку.') + '</div>' +
+        '<button class="btn primary" data-act="saccept"' + (E.canAcceptSvara(S) ? '' : ' disabled') + '>Погодитись</button>' +
         '<button class="btn" data-act="sdecline">Відмовитись</button>';
     }
     return '<div class="hint">Чекаємо відповіді: ' + nameOf(o.to) + '…</div>';

@@ -174,7 +174,7 @@ function viewFor(room, token) {
       hand: show(p) ? p.hand : null,
       ev: show(p) ? E.evaluate(p.hand, { twoAces: S.twoAces }) : null
     })),
-    offer: S.phase === 'offer' && S.offer ? { from: S.offer.from, to: S.offer.to, paid: S.offer.paid || 0 } : null,
+    offer: S.phase === 'offer' && S.offer ? { from: S.offer.from, to: S.offer.to, paid: S.offer.paid || 0, canAccept: E.canAcceptSvara(S) } : null,
     svara: S.phase === 'svara' && S.svara ? {
       tied: S.svara.tied, joined: S.svara.joined, cost: S.svara.cost,
       candidates: E.svaraCandidates(S).map((p) => p.id)
@@ -501,6 +501,7 @@ function handle(ws, msg) {
 
     case 'respond': {
       if (!S || S.phase !== 'offer' || !S.offer || S.offer.to !== seat) return;
+      if (msg.accept && !E.canAcceptSvara(S)) return err('Погодитися не можна: гравець, який відклав карти, має таку саму руку.');
       E.respondSvara(S, !!msg.accept);
       room.actorKey = null;
       return step(room);
