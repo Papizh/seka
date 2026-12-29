@@ -75,7 +75,7 @@ function createRoom() {
     // Таймери в секундах; 0 — без обмеження (тоді господар може пропустити хід вручну)
     settings: { chips: 1000, ante: 20, twoAces: true, turnTime: 60, svaraTime: 30, pauseTime: 10 },
     S: null, log: [], seenSeq: 0, vis: null, timer: null, deadline: 0, actor: null,
-    ready: new Set(), pendingJoin: new Set(), leaving: new Set(), lastActive: Date.now()
+    ready: new Set(), pendingJoin: new Set(), leaving: new Set(), anteVote: null, lastActive: Date.now()
   };
   rooms.set(room.code, room);
   return room;
@@ -166,7 +166,13 @@ function viewFor(room, token) {
   const r = S.result;
   v.game = {
     phase: S.phase, dealNo: S.dealNo, handNo: S.handNo, pot: S.pot, level: S.level, ante: S.ante,
-    pendingAnte: S.pendingAnte || null, dealer: S.dealer, turn: S.turn, twoAces: S.twoAces,
+    pendingAnte: S.pendingAnte || null,
+    anteVote: room.anteVote ? {
+      id: room.anteVote.id, v: room.anteVote.v, from: room.anteVote.from,
+      yes: [...room.anteVote.yes], no: [...room.anteVote.no], voters: voteVoters(room),
+      left: Math.max(0, room.anteVote.deadline - Date.now())
+    } : null,
+    dealer: S.dealer, turn: S.turn, twoAces: S.twoAces,
     players: S.players.map((p) => ({
       id: p.id, empty: !!p.empty, name: p.name, chips: p.chips, out: p.out, inHand: p.inHand, folded: p.folded,
       looked: p.looked, dark: p.dark, allIn: p.allIn, last: p.last, paid: p.paid, acted: p.acted,
@@ -208,6 +214,37 @@ const need = (S) => S.pendingAnte || S.ante;
 function eligibleSeats(room) {
   const S = room.S;
   return S.players.filter((p) => !p.empty && !p.out && p.chips >= need(S)).map((p) => p.id);
+}
+
+/* ---------- Голосування за підвищення базової ставки ---------- */
+// Підвищення діє, лише якщо погодилися всі, хто зараз за столом. Тих, кого немає (від'єднався, відійшов, встав),
+// не питаємо; хто не відповів за ANTE_VOTE_MS, вважається таким, що відмовив. Зниження ставки голосування не потребує.
+const ANTE_VOTE_MS = 30000 / SPEED;
+function voteVoters(room) {
+  const S = room.S;
+  return S.players.filter((p) => !p.empty && !room.leaving.has(p.id) && !room.pendingJoin.has(p.id) && !isAway(room, p.id)).map((p) => p.id);
+}
+function endAnteVote(room) {
+  if (room.anteVote) clearTimeout(room.anteVote.timer);
+  room.anteVote = null;
+}
+function resolveAnteVote(room, timedOut) {
+  const A = room.anteVote, S = room.S;
+  if (!A) return;
+  if (!S) return endAnteVote(room);
+  const name = (i) => S.players[i].name;
+  const no = [...A.no].filter((i) => !S.players[i].empty);
+  if (no.length) {
+    endAnteVote(room);
+    return addLog(room, 'Базову ставку ' + A.v + ' не прийнято: проти ' + no.map(name).join(', ') + '. Лишається ' + need(S) + '.', 'sys');
+  }
+  const waiting = voteVoters(room).filter((i) => !A.yes.has(i));
+  if (waiting.length && !timedOut) return;
+  endAnteVote(room);
+  if (waiting.length) {
+    return addLog(room, 'Базову ставку ' + A.v + ' не прийнято: не відповіли ' + waiting.map(name).join(', ') + '. Лишається ' + need(S) + '.', 'sys');
+  }
+  if (E.setAnte(S, A.v)) addLog(room, 'Усі погодилися: нова базова ставка ' + A.v + ' діятиме з наступної роздачі.', 'sys');
 }
 
 // Між роздачами: хто сів, хто встав, хто відійшов, хто повернувся
@@ -268,7 +305,8 @@ function step(room) {
     if (next) room.hostToken = next.token;
   }
   const S = room.S;
-  if (!S) { clearTimer(room); broadcast(room); return; }
+  if (!S) { clearTimer(room); endAnteVote(room); broadcast(room); return; }
+  if (room.anteVote) resolveAnteVote(room, false);
   pullLog(room);
   updateVis(room);
   const turnMs = room.settings.turnTime * 1000 / SPEED;
@@ -336,7 +374,7 @@ function startGame(room) {
   const st = room.settings;
   const players = room.seats.map((tk) => (tk ? { name: room.members.get(tk).name } : { empty: true }));
   room.S = E.newGame({ players, chips: st.chips, ante: st.ante, twoAces: st.twoAces, rng: rnd, multi: true });
-  room.log = []; room.seenSeq = 0; room.vis = null; room.actorKey = null;
+  room.log = []; room.seenSeq = 0; room.vis = null; room.actorKey = null; endAnteVote(room);
   room.ready.clear(); room.pendingJoin.clear(); room.leaving.clear();
   addLog(room, 'Гру почато. Стартові фішки ' + st.chips + ', базова ставка ' + st.ante + '.', 'sys');
 }
@@ -473,8 +511,25 @@ function handle(ws, msg) {
 
     case 'ante': {
       if (!isHost || !S) return;
-      if (!E.setAnte(S, int(msg.v))) return err('Невірна ставка.');
-      addLog(room, 'Нова базова ставка ' + (S.pendingAnte || S.ante) + ' діятиме з наступної роздачі.', 'sys');
+      const v = int(msg.v);
+      if (!(v >= 1 && v <= 100000)) return err('Невірна ставка.');
+      endAnteVote(room);
+      if (v <= need(S)) {
+        // зниження (чи повернення до чинної) ставки згоди не потребує
+        E.setAnte(S, v);
+        addLog(room, 'Нова базова ставка ' + (S.pendingAnte || S.ante) + ' діятиме з наступної роздачі.', 'sys');
+        return step(room);
+      }
+      room.anteVote = { id: Date.now(), v, from: seat, yes: new Set(seat !== null ? [seat] : []), no: new Set(), deadline: Date.now() + ANTE_VOTE_MS, timer: null };
+      room.anteVote.timer = setTimeout(() => { if (room.anteVote) { resolveAnteVote(room, true); step(room); } }, ANTE_VOTE_MS);
+      addLog(room, m.name + ' пропонує підняти базову ставку до ' + v + '. Потрібна згода всіх за столом.', 'sys');
+      return step(room);
+    }
+
+    case 'antevote': {
+      const A = room.anteVote;
+      if (!S || !A || seat === null || !voteVoters(room).includes(seat)) return;
+      if (msg.yes) { A.yes.add(seat); A.no.delete(seat); } else { A.no.add(seat); A.yes.delete(seat); }
       return step(room);
     }
 
