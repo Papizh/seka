@@ -646,6 +646,7 @@
       case 'sjoin': return send({ t: 'sjoin' });
       case 'spass': return send({ t: 'spass' });
       case 'next': return send({ t: 'next' });
+      case 'samovar': return send({ t: 'samovar' });
       case 'sitout': closeModal(); return send({ t: 'sitout', on: true });
       case 'sitback': closeModal(); return send({ t: 'sitout', on: false });
       case 'rebuyopen': return showRebuy();
