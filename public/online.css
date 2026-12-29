@@ -137,7 +137,7 @@ html[data-theme="light"] .chat-btn[aria-pressed="true"] { color: var(--brass-ink
 .voice-list .btn { padding: 4px 8px; font-size: 12px; }
 
 /* На телефоні плаваюча кнопка «Голос» не має закривати кнопки гри внизу */
-@media (max-width: 760px) { body.in-game:has(.voice) .controls { padding-bottom: 52px; } }
+@media (max-width: 760px) { body.in-game:has(.voice:not([hidden])) .me { padding-bottom: calc(58px + env(safe-area-inset-bottom)); } }
 
 /* Згортання чату і журналу */
 .chat-head h2, .log-head h2 { cursor: pointer; }
