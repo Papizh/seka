@@ -436,6 +436,7 @@
         return '<div class="hint">Можна вступити у свару, внісши половину банку: ' + sv.cost + '.' + cdHTML() + '</div>' +
           '<button class="btn primary" data-act="sjoin">Вступити за ' + sv.cost + '</button><button class="btn" data-act="spass">Пропустити</button>';
       }
+      if (sv && sv.short) return '<div class="hint">Вступити у свару не можна: потрібно ' + sv.short.need + ', у вас ' + sv.short.have + '. Чекаємо, хто ще вступить…' + cdHTML() + '</div>';
       return '<div class="hint">Свара: чекаємо, хто ще вступить…' + cdHTML() + '</div>';
     }
     if (g.phase === 'gameover') return '<div class="hint">' + esc(resultText()) + '</div>';

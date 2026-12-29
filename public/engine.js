@@ -524,6 +524,7 @@
     S.phase = 'svara';
     log(S, 'Свара' + (tied.length > 2 ? ' на ' + tied.length : '') + ': ' + tied.map((id) => S.players[id].name).join(', ') +
       (S.multi ? '' : ' (по ' + ev.points + ')') + '. Банк ' + S.pot + ' лишається на столі, решта може вступити за ' + S.svara.cost + '.', 'svara');
+    logSvaraShort(S);
     openAtEnd(S);
   }
 
@@ -533,6 +534,20 @@
     return S.players.filter((p) =>
       !p.out && !sv.tied.includes(p.id) && !sv.joined.includes(p.id) &&
       !sv.passed.includes(p.id) && p.chips >= sv.cost);
+  }
+
+  // Чому гравець не може вступити у свару: 'short' — фішок менше, ніж половина банку.
+  // Повертає null, якщо питання не стосується гравця (він у сварі, вибув тощо) або він може вступити.
+  function svaraBlock(S, id) {
+    const sv = S.svara, p = S.players[id];
+    if (!sv || !p || sv.cost <= 0 || p.out || sv.tied.includes(id) || sv.joined.includes(id) || sv.passed.includes(id)) return null;
+    return p.chips < sv.cost ? { reason: 'short', need: sv.cost, have: p.chips } : null;
+  }
+
+  // Журнал: хто не вступить у свару через брак фішок (інакше їм мовчки не пропонують)
+  function logSvaraShort(S) {
+    const names = S.players.filter((p) => svaraBlock(S, p.id)).map((p) => p.name);
+    if (names.length) log(S, 'У свару не можуть вступити через брак фішок (треба ' + S.svara.cost + '): ' + names.join(', ') + '.', 'svara');
   }
 
   function svaraJoin(S, id) {
@@ -590,6 +605,7 @@
     S.svara = { tied, joined: [], passed: [], cost: Math.floor(S.pot / 2) };
     S.phase = 'svara';
     log(S, t.name + ' ' + verb(t, 'погоджується', 'погоджуєтесь') + ' на свару. Карти не звіряють, банк ' + S.pot + ' лишається на столі.', 'svara');
+    logSvaraShort(S);
     openAtEnd(S, tied);
     return true;
   }
@@ -631,7 +647,7 @@
   const api = {
     SUITS, LABEL, makeDeck, shuffle, isJoker, pts, evaluate,
     newGame, startHand, act, peek, getLegal, canOpen, remaining, rightOf: prevIn,
-    svaraCandidates, svaraJoin, svaraPass, svaraStart, nextHand, respondSvara, setAnte, rebuy, resume
+    svaraCandidates, svaraBlock, svaraJoin, svaraPass, svaraStart, nextHand, respondSvara, setAnte, rebuy, resume
   };
   root.Seka = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

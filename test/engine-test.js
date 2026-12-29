@@ -50,3 +50,21 @@ for (let g = 0; g < 60; g++) {
 }
 assert(checked > 100);
 console.log('РУШІЙ: УСЕ ГАРАЗД. Роздач:', hands, '| ходів, де звірка доступна:', checked);
+
+// Свара: гравець, якому не вистачає фішок на половину банку, не отримує пропозицію, але бачить причину
+{
+  const S = newGame(3, 7);
+  S.players.forEach((p) => { p.hand = []; });
+  S.pot = 400; S.phase = 'betting';
+  S.players[2].chips = 150; S.players[1].chips = 1000;
+  S.offer = { from: 0, to: 1, paid: 5 }; S.phase = 'offer';
+  assert(E.respondSvara(S, true));
+  assert.strictEqual(S.svara.cost, 200);
+  assert.deepStrictEqual(E.svaraCandidates(S).map((p) => p.id), []);
+  assert.deepStrictEqual(E.svaraBlock(S, 2), { reason: 'short', need: 200, have: 150 });
+  assert.strictEqual(E.svaraBlock(S, 0), null, 'учасники свари не «блоковані»');
+  assert(S.log.some((l) => /брак фішок/.test(l.t) && l.t.includes('Г2')), 'у журналі видно, кому не вистачає фішок');
+  S.players[2].chips = 300;
+  assert.deepStrictEqual(E.svaraCandidates(S).map((p) => p.id), [2]);
+  assert.strictEqual(E.svaraBlock(S, 2), null);
+}

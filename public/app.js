@@ -342,7 +342,9 @@
         '<button class="btn primary" data-act="sjoin">Вступити за ' + sv.cost + '</button>' +
         '<button class="btn" data-act="spass">Пропустити</button>';
     }
-    return '<button class="btn primary" data-act="sgo">Розіграти свару</button>';
+    const blk = E.svaraBlock(S, H);
+    return (blk ? '<div class="hint">Вступити у свару не можна: потрібно ' + blk.need + ', у вас ' + blk.have + '.</div>' : '') +
+      '<button class="btn primary" data-act="sgo">Розіграти свару</button>';
   }
 
   function renderLog() {

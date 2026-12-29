@@ -177,7 +177,8 @@ function viewFor(room, token) {
     offer: S.phase === 'offer' && S.offer ? { from: S.offer.from, to: S.offer.to, paid: S.offer.paid || 0 } : null,
     svara: S.phase === 'svara' && S.svara ? {
       tied: S.svara.tied, joined: S.svara.joined, cost: S.svara.cost,
-      candidates: E.svaraCandidates(S).map((p) => p.id)
+      candidates: E.svaraCandidates(S).map((p) => p.id),
+      short: seat !== null ? E.svaraBlock(S, seat) : null
     } : null,
     result: r ? {
       type: r.type, winners: r.winners || null, amount: r.amount || 0, viaCompare: !!r.viaCompare,
