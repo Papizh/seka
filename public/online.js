@@ -59,7 +59,7 @@
       } else if (m.t === 'chat') {
         onChat(m.m);
       } else if (m.t === 'state') {
-        V = m; ui.recvAt = Date.now(); render(); checkVersion();
+        V = m; ui.recvAt = Date.now(); render(); checkVersion(); anteVoteUI();
         // господар: запам'ятовуємо налаштування столу, щоб наступний стіл створився з ними
         if (m.host && m.settings) store.set('seka-settings', m.settings);
       } else if (m.t === 'error') {
@@ -427,6 +427,8 @@
     else if (g.phase === 'handover') { msg = resultText(); cls += ' win'; }
     else if (g.phase === 'svara') { msg = resultText(); cls += ' svara'; }
     else if (g.phase === 'gameover') msg = resultText();
+    const av = g.anteVote;
+    if (av) msg += ' · Голосування за ставку ' + av.v + ': ' + av.yes.length + ' з ' + av.voters.length + ' за';
     $('#msg').className = cls;
     $('#msg').innerHTML = esc(msg) + (g.phase === 'betting' || g.phase === 'offer' ? cdHTML() : '');
     // на телефоні — у центрі стола
@@ -649,6 +651,7 @@
         send({ t: 'rebuy', amount: v }); return closeModal();
       }
       case 'ante': return showAnte();
+      case 'antevote': { ui.voteModal = false; send({ t: 'antevote', yes: b.dataset.val === '1' }); return closeModal(); }
       case 'antepick': { $('#ante-in').value = b.dataset.val; return; }
       case 'anteapply': { send({ t: 'ante', v: Number($('#ante-in').value) }); return closeModal(); }
       case 'menu': return showMenu();
@@ -735,12 +738,28 @@
       '<div class="actions"><button class="btn" data-act="close">Скасувати</button><button class="btn primary" data-act="rebuy">Поповнити</button></div>');
   }
 
+  // Питання «Підняти базову ставку?»: з'являється в усіх, хто за столом і ще не відповів
+  function anteVoteUI() {
+    const a = V && V.game && V.game.anteVote;
+    const mine = a && V.me !== null && a.voters.includes(V.me) && !a.yes.includes(V.me) && !a.no.includes(V.me);
+    if (mine && ui.voteShown !== a.id) {
+      ui.voteShown = a.id;
+      openModal('<h2>Підняти базову ставку?</h2><p class="note">' + esc(nameOf(a.from)) + ' пропонує підняти базову ставку з <b>' + V.game.ante + '</b> до <b>' + a.v + '</b>. Вона діятиме з наступної роздачі, якщо погодяться всі за столом. Якщо хоч хтось відмовить чи не відповість, лишиться стара.</p>' +
+        '<div class="actions"><button class="btn danger" data-act="antevote" data-val="0">Ні</button><button class="btn primary" data-act="antevote" data-val="1">Так</button></div>');
+      ui.voteModal = true;
+    } else if (!mine && ui.voteModal) {
+      // голосування скінчилося або ви вже відповіли
+      ui.voteModal = false;
+      closeModal();
+    }
+  }
+
   function showAnte() {
     const g = V.game;
     openModal('<h2>Базова ставка</h2><div class="opt-row"><h3>Швидкий вибір</h3><div class="seg">' +
       [10, 20, 50, 100, 200, 500].map((v) => '<button type="button" data-act="antepick" data-val="' + v + '">' + v + '</button>').join('') + '</div></div>' +
       '<div class="opt-row"><h3>Своя сума</h3><input id="ante-in" class="field" type="number" min="1" step="1" value="' + (g.pendingAnte || g.ante) + '"></div>' +
-      '<p class="note">Зараз ' + g.ante + '. Нова ставка діє з наступної роздачі.</p>' +
+      '<p class="note">Зараз ' + g.ante + '. Нова ставка діє з наступної роздачі. Щоб підняти ставку, мають погодитися всі за столом: їх спитають «так чи ні». Зниження згоди не потребує.</p>' +
       '<div class="actions"><button class="btn" data-act="close">Скасувати</button><button class="btn primary" data-act="anteapply">Застосувати</button></div>');
   }
 
