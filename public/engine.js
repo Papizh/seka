@@ -568,14 +568,14 @@
     const part = S.svara.tied.concat(S.svara.joined).sort((a, b) => a - b);
     if (part.length < 2) {
       // Ніхто не вступив у свару, яку оголосили після перемоги: банк іде переможцю
-      const w = S.players[part[0]];
+      const w = S.players[part[0]], sam = !!S.svara.samovar;
       const amount = award(S, w);
       S.result = { type: 'fold', winners: [w.id], amount };
       S.reveal = [];
       S.evals = {};
       S.svara = null;
       S.phase = 'handover';
-      log(S, 'Ніхто не вступив у свару. ' + w.name + ' ' + verb(w, 'забирає', 'забираєте') + ' банк ' + amount + '.', 'win');
+      log(S, (sam ? 'Ніхто не вступив у Самовар. ' : 'Ніхто не вступив у свару. ') + w.name + ' ' + verb(w, 'забирає', 'забираєте') + ' банк ' + amount + '.', 'win');
       return true;
     }
     startHand(S, part);
@@ -627,6 +627,27 @@
     return true;
   }
 
+  // Самовар: переможець роздачі замість того, щоб забрати виграш, лишає весь банк на столі й розігрує його.
+  // Вступ інших: повна сума банку на момент оголошення (рішення користувача) задає S.svara.cost.
+  function canSamovar(S, id) {
+    const r = S.result, p = S.players[id];
+    return S.phase === 'handover' && !!r && r.type === 'fold' && r.winners[0] === id && r.amount > 0 && !!p && p.chips >= r.amount;
+  }
+
+  function samovar(S, id) {
+    if (!canSamovar(S, id)) return false;
+    const w = S.players[id], amount = S.result.amount;
+    w.chips -= amount; S.pot += amount;
+    S.players.forEach((p) => { p.paid = 0; p.allIn = false; p.claim = null; });
+    S.carry = S.pot;
+    S.reveal = []; S.evals = {};
+    S.result = { type: 'svara', samovar: true, tied: [id], evals: {}, points: 0 };
+    S.svara = { tied: [id], joined: [], passed: [], cost: S.pot, samovar: true };
+    S.phase = 'svara';
+    log(S, w.name + ' ' + verb(w, 'оголошує', 'оголошуєте') + ' Самовар: виграш ' + amount + ' лишається на столі, банк ' + S.pot + '. Решта може вступити за ' + S.svara.cost + '.', 'svara');
+    return true;
+  }
+
   function nextHand(S) {
     if (S.phase !== 'handover') return false;
     S.dealer = nextAlive(S, S.dealer);
@@ -656,7 +677,7 @@
   const api = {
     SUITS, LABEL, makeDeck, shuffle, isJoker, pts, evaluate,
     newGame, startHand, act, peek, getLegal, canOpen, remaining, rightOf: prevIn,
-    canAcceptSvara, svaraCandidates, svaraJoin, svaraPass, svaraStart, nextHand, respondSvara, setAnte, rebuy, resume
+    canAcceptSvara, svaraCandidates, svaraJoin, svaraPass, svaraStart, canSamovar, samovar, nextHand, respondSvara, setAnte, rebuy, resume
   };
   root.Seka = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

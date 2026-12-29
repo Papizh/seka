@@ -130,7 +130,7 @@ function updateVis(room) {
       addLog(room, a.name + ' звіряє карти з вами: у вас ' + fmt(b.id) + ', у ' + a.name + ' ' + fmt(a.id) + '.', 'open', [b.id]);
     }
   }
-  if (S.phase === 'svara' && S.result && S.result.type === 'svara' && !S.result.proposed && !V.svara) {
+  if (S.phase === 'svara' && S.result && S.result.type === 'svara' && !S.result.proposed && !S.result.samovar && !V.svara) {
     V.svara = true;
     const t = S.result.tied;
     t.forEach((a) => t.forEach((b) => V.sees[a].add(b)));
@@ -176,12 +176,12 @@ function viewFor(room, token) {
     })),
     offer: S.phase === 'offer' && S.offer ? { from: S.offer.from, to: S.offer.to, paid: S.offer.paid || 0, canAccept: E.canAcceptSvara(S) } : null,
     svara: S.phase === 'svara' && S.svara ? {
-      tied: S.svara.tied, joined: S.svara.joined, cost: S.svara.cost,
+      tied: S.svara.tied, joined: S.svara.joined, cost: S.svara.cost, samovar: !!S.svara.samovar,
       candidates: E.svaraCandidates(S).map((p) => p.id)
     } : null,
     result: r ? {
       type: r.type, winners: r.winners || null, amount: r.amount || 0, viaCompare: !!r.viaCompare,
-      tied: r.tied || null, proposed: !!r.proposed, won: !!r.won,
+      tied: r.tied || null, proposed: !!r.proposed, samovar: !!r.samovar, won: !!r.won,
       points: r.tied && seat !== null && r.tied.includes(seat) ? r.points : null
     } : null,
     compare: S.compare ? { from: S.compare.from, to: S.compare.to, loser: S.compare.loser, tie: S.compare.tie, allIn: !!S.compare.allIn } : null,
@@ -190,7 +190,8 @@ function viewFor(room, token) {
     // кому ви програли звірку чи ва-банк у цій роздачі (його карти вам уже відкриті)
     lostTo: seat !== null && S.players[seat].inHand && S.players[seat].lostTo ? S.players[seat].lostTo : null,
     actor: room.actor, left: room.deadline ? Math.max(0, room.deadline - Date.now()) : 0,
-    ready: [...room.ready]
+    ready: [...room.ready],
+    canSamovar: seat !== null && E.canSamovar(S, seat)
   };
   v.log = room.log.filter((l) => !l.to || (seat !== null && l.to.includes(seat))).slice(-60).map((l) => ({ t: l.t, k: l.k }));
   return v;
@@ -511,6 +512,16 @@ function handle(ws, msg) {
       if (!S || S.phase !== 'svara' || seat === null) return;
       if (t === 'sjoin') { if (room.pendingJoin.has(seat) || !E.svaraJoin(S, seat)) return err('Вступити у свару не вийшло.'); }
       else E.svaraPass(S, seat);
+      return step(room);
+    }
+
+    case 'samovar': {
+      if (!S || S.phase !== 'handover' || seat === null) return;
+      if (!E.canSamovar(S, seat)) return err('Самовар недоступний.');
+      room.ready.clear();
+      E.samovar(S, seat);
+      room.actorKey = null;
+      clearTimer(room);
       return step(room);
     }
 

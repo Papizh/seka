@@ -157,6 +157,9 @@
     if (r.type === 'svara' && r.proposed) {
       return 'Свара за згодою! Карти не звіряли, банк ' + S.pot + ' лишається на столі. Безкоштовно грають: ' + names(r.tied) + '.';
     }
+    if (r.type === 'svara' && r.samovar) {
+      return 'Самовар! ' + names(r.tied) + (isYou(S.players[r.tied[0]]) ? ' розігруєте' : ' розігрує') + ' весь виграш. Банк ' + S.pot + ' на столі.';
+    }
     if (r.type === 'svara') {
       return 'Свара' + (r.tied.length > 2 ? ' на ' + r.tied.length : '') + '! ' + names(r.tied) + ': порівну, по ' + r.points + '. Банк ' + S.pot + ' лишається на столі.';
     }
@@ -262,7 +265,10 @@
 
   function controlsInner() {
     const me = S.players[H];
-    if (S.phase === 'handover') return '<button class="btn primary" data-act="next">Наступна роздача</button>';
+    if (S.phase === 'handover') {
+      return (E.canSamovar(S, H) ? '<div class="hint">Можна не забирати ' + S.result.amount + ', а розіграти весь банк: Самовар.</div><button class="btn" data-act="samovar">Самовар · ' + S.result.amount + '</button>' : '') +
+        '<button class="btn primary" data-act="next">Наступна роздача</button>';
+    }
     if (S.phase === 'offer') return offerControls();
     if (S.phase === 'svara') return svaraControls();
     if (S.phase !== 'betting') return '';
@@ -339,11 +345,11 @@
     const me = S.players[H];
     const cand = E.svaraCandidates(S).includes(me);
     if (cand) {
-      return '<div class="hint">Можна вступити у свару, внісши половину банку: ' + sv.cost + '.</div>' +
+      return '<div class="hint">' + (sv.samovar ? 'Можна вступити в Самовар, внісши суму всього банку: ' : 'Можна вступити у свару, внісши половину банку: ') + sv.cost + '.</div>' +
         '<button class="btn primary" data-act="sjoin">Вступити за ' + sv.cost + '</button>' +
         '<button class="btn" data-act="spass">Пропустити</button>';
     }
-    return '<button class="btn primary" data-act="sgo">Розіграти свару</button>';
+    return '<button class="btn primary" data-act="sgo">' + (sv.samovar ? 'Розіграти Самовар' : 'Розіграти свару') + '</button>';
   }
 
   function renderLog() {
@@ -452,6 +458,7 @@
       case 'raise': return humanAct({ type: 'raise', amount: ui.raiseAmt });
       case 'dm': case 'dp': case 'rm': case 'rp': return step(a);
       case 'next': E.nextHand(S); return startRound();
+      case 'samovar': E.samovar(S, H); return startRound();
       case 'svara': return humanAct({ type: 'svara' });
       case 'saccept': return answerOffer(true);
       case 'sdecline': return answerOffer(false);
