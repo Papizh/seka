@@ -172,6 +172,7 @@
     S.evals = {};
     S.result = null;
     S.svara = null;
+    S.afterDecline = null;
     S.reveal = [];
     S.endShown = [];
     S.opened = []; // чиї карти відкривали у звірці чи ва-банку: після роздачі їх бачать усі
@@ -210,6 +211,13 @@
     const p = S.players[S.turn];
     const L = S.level, A = S.ante;
     const out = { fold: true };
+    if (S.afterDecline === p.id) {
+      // Суперник відмовив у сварі: той, хто пропонував, ще може підняти ставку або лишити як є
+      out.keep = true;
+      if (p.chips >= L + A) out.raise = { min: L + A, max: p.chips };
+      out.target = prevIn(S, p.id);
+      return out;
+    }
     if (!p.looked) {
       out.look = true;
       // Втемну — лише першим ходом (на першому колі) і один раз: ставка не менша за ставку кола,
@@ -259,6 +267,17 @@
     const p = S.players[S.turn];
     const leg = getLegal(S);
     const L = S.level;
+    const wasDecline = S.afterDecline === p.id;
+    if (wasDecline) {
+      if (a.type !== 'keep' && a.type !== 'raise' && a.type !== 'fold') return false;
+      if (a.type === 'raise') { const r = Math.round(a.amount); if (!leg.raise || !(r >= leg.raise.min && r <= leg.raise.max)) return false; }
+      S.afterDecline = null;
+      if (a.type === 'keep') {
+        p.last = 'лишає ставку';
+        log(S, p.name + ' ' + verb(p, 'лишає', 'лишаєте') + ' ставку ' + L + ' після відмови у сварі.', 'sys');
+        return after(S);
+      }
+    }
 
     switch (a.type) {
       case 'look':
@@ -566,16 +585,28 @@
   // Відповідь на пропозицію свари. Згода: карти не відкриваються, банк лишається на столі,
   // двоє грають нову роздачу безкоштовно, решта може вступити за половину банку.
   // Відмова: торги тривають, хід лишається в того, хто пропонував.
+  // Той, чия рука дорівнює руці гравця, що вже відклав карти (рівна звірка), не може сам погодитися на свару:
+  // відкладені карти вже «в грі» проти нього, тож свару на двох йому не віддадуть
+  function canAcceptSvara(S) {
+    if (S.phase !== 'offer' || !S.offer) return false;
+    const t = S.players[S.offer.to];
+    const st = evaluate(t.hand, { twoAces: S.twoAces }).strength;
+    return !S.players.some((q) => q.id !== t.id && q.folded && q.claim !== null && q.claim === st);
+  }
+
   function respondSvara(S, accept) {
     if (S.phase !== 'offer' || !S.offer) return false;
+    if (accept && !canAcceptSvara(S)) return false;
     const f = S.players[S.offer.from], t = S.players[S.offer.to];
     S.offer = null;
     if (!accept) {
       // відмова: ставка того, хто пропонував, лишається в банку, хід переходить до того, хто відмовив
       S.phase = 'betting';
-      log(S, t.name + ' ' + verb(t, 'відхиляє', 'відхиляєте') + ' свару. Хід переходить до ' + (you(t) ? 'вас' : 'гравця ' + t.name) + '.', 'sys');
+      log(S, t.name + ' ' + verb(t, 'відхиляє', 'відхиляєте') + ' свару. ' + (you(f) ? 'Ви можете' : f.name + ' може') + ' підняти ставку, а потім ходить ' + (you(t) ? 'ви' : t.name) + '.', 'sys');
+      // той, хто пропонував, ще може підняти ставку (або лишити як є), потім ходить той, хто відмовив
       S.turn = f.id;
-      return after(S);
+      S.afterDecline = f.id;
+      return true;
     }
     const tied = [f.id, t.id].sort((x, y) => x - y);
     S.reveal = [];
@@ -625,7 +656,7 @@
   const api = {
     SUITS, LABEL, makeDeck, shuffle, isJoker, pts, evaluate,
     newGame, startHand, act, peek, getLegal, canOpen, remaining, rightOf: prevIn,
-    svaraCandidates, svaraJoin, svaraPass, svaraStart, nextHand, respondSvara, setAnte, rebuy, resume
+    canAcceptSvara, svaraCandidates, svaraJoin, svaraPass, svaraStart, nextHand, respondSvara, setAnte, rebuy, resume
   };
   root.Seka = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

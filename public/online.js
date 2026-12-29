@@ -425,8 +425,8 @@
     }
     if (g.phase === 'offer') {
       if (g.offer.to === V.me) {
-        return '<div class="hint">' + esc(nameOf(g.offer.from)) + ' поставив ' + (g.offer.paid || 0) + ' і пропонує свару: карти не звіряють, банк ' + g.pot + ' лишається, роздача починається заново. Відмовитесь — хід ваш.' + cdHTML() + '</div>' +
-          '<button class="btn primary" data-act="saccept">Погодитись</button><button class="btn" data-act="sdecline">Відмовитись</button>';
+        return '<div class="hint">' + esc(nameOf(g.offer.from)) + ' поставив ' + (g.offer.paid || 0) + ' і пропонує свару: карти не звіряють, банк ' + g.pot + ' лишається, роздача починається заново. Відмовитесь — той, хто пропонував, може підняти ставку, потім ходите ви.' + (g.offer.canAccept ? '' : ' Погодитися не можна: гравець, що відклав карти, має таку саму руку, свара була б проти нього.') + cdHTML() + '</div>' +
+          '<button class="btn primary" data-act="saccept"' + (g.offer.canAccept ? '' : ' disabled') + '>Погодитись</button><button class="btn" data-act="sdecline">Відмовитись</button>';
       }
       return '<div class="hint">Чекаємо відповіді: ' + esc(nameOf(g.offer.to)) + '…</div>';
     }
@@ -465,6 +465,7 @@
       return h;
     }
     h += '<button class="btn danger" data-act="fold">Пас</button>';
+    if (leg.keep) h += '<button class="btn primary" data-act="keep">Лишити ставку ' + g.level + '</button><div class="hint">Суперник відмовив у сварі. Можна підняти ставку або лишити як є.</div>';
     if (leg.call) h += '<button class="btn primary" data-act="call">Підтримати ' + g.level + '</button>';
     if (leg.raise) h += '<div class="group"><button class="btn small" data-act="rm" aria-label="Менше">−</button><button class="btn" data-act="raise">Підняти<b>' + ui.raiseAmt +
       '</b></button><button class="btn small" data-act="rp" aria-label="Більше">+</button></div>';
@@ -550,7 +551,7 @@
       case 'start': return send({ t: 'start' });
       case 'peekcard': return peekCard(Number(b.dataset.i));
       case 'look': ui.pendingPeek = -1; ui.shown = [true, true, true]; ui.handDeal = -1; return act('look');
-      case 'fold': case 'check': case 'call': case 'open': case 'allin': case 'svara': return act(a);
+      case 'fold': case 'check': case 'keep': case 'call': case 'open': case 'allin': case 'svara': return act(a);
       case 'dark': return act('dark', ui.darkAmt);
       case 'raise': return act('raise', ui.raiseAmt);
       case 'dm': case 'dp': case 'rm': case 'rp': return step(a);

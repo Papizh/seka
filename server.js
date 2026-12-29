@@ -174,7 +174,7 @@ function viewFor(room, token) {
       hand: show(p) ? p.hand : null,
       ev: show(p) ? E.evaluate(p.hand, { twoAces: S.twoAces }) : null
     })),
-    offer: S.phase === 'offer' && S.offer ? { from: S.offer.from, to: S.offer.to, paid: S.offer.paid || 0 } : null,
+    offer: S.phase === 'offer' && S.offer ? { from: S.offer.from, to: S.offer.to, paid: S.offer.paid || 0, canAccept: E.canAcceptSvara(S) } : null,
     svara: S.phase === 'svara' && S.svara ? {
       tied: S.svara.tied, joined: S.svara.joined, cost: S.svara.cost,
       candidates: E.svaraCandidates(S).map((p) => p.id)
@@ -246,7 +246,7 @@ function autoAct(room, why) {
   if (!S) return;
   if (S.phase === 'betting') {
     const seat = S.turn, leg = E.getLegal(S);
-    E.act(S, leg.check ? { type: 'check' } : { type: 'fold' });
+    E.act(S, leg.keep ? { type: 'keep' } : leg.check ? { type: 'check' } : { type: 'fold' });
     if (why) addLog(room, S.players[seat].name + ': ' + why + '.', 'sys');
   } else if (S.phase === 'offer') {
     E.respondSvara(S, false);
@@ -481,7 +481,7 @@ function handle(ws, msg) {
     case 'act': {
       if (!S || seat === null || S.phase !== 'betting' || S.turn !== seat) return;
       const a = msg.a || {};
-      const allowed = ['look', 'fold', 'check', 'dark', 'call', 'raise', 'svara', 'allin', 'open'];
+      const allowed = ['look', 'fold', 'check', 'dark', 'call', 'raise', 'svara', 'allin', 'open', 'keep'];
       if (!allowed.includes(a.type)) return;
       const ok = E.act(S, { type: a.type, amount: int(a.amount) });
       if (!ok) return err('Цей хід зараз неможливий.');
@@ -501,6 +501,7 @@ function handle(ws, msg) {
 
     case 'respond': {
       if (!S || S.phase !== 'offer' || !S.offer || S.offer.to !== seat) return;
+      if (msg.accept && !E.canAcceptSvara(S)) return err('Погодитися не можна: гравець, який відклав карти, має таку саму руку.');
       E.respondSvara(S, !!msg.accept);
       room.actorKey = null;
       return step(room);

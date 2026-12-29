@@ -293,6 +293,7 @@
       return h;
     }
     h += '<button class="btn danger" data-act="fold">Пас</button>';
+    if (leg.keep) h += '<button class="btn primary" data-act="keep">Лишити ставку ' + S.level + '</button><div class="hint">Суперник відмовив у сварі. Можна підняти ставку або лишити як є.</div>';
     if (leg.call) h += '<button class="btn primary" data-act="call">Підтримати ' + S.level + '</button>';
     if (leg.raise) {
       h += '<div class="group"><button class="btn small" data-act="rm" aria-label="Менше">−</button>' +
@@ -318,8 +319,8 @@
     const o = S.offer;
     if (o.to === H) {
       return '<div class="hint">' + nameOf(o.from) + ' поставив ' + (o.paid || 0) + ' і пропонує свару: карти не звіряють, банк ' + S.pot +
-        ' лишається, роздача починається заново. Відмовитесь — хід ваш. Погоджуєтесь?</div>' +
-        '<button class="btn primary" data-act="saccept">Погодитись</button>' +
+        ' лишається, роздача починається заново. Відмовитесь — той, хто пропонував, може підняти ставку, потім ходите ви. ' + (E.canAcceptSvara(S) ? 'Погоджуєтесь?' : 'Погодитися не можна: гравець, що відклав карти, має таку саму руку.') + '</div>' +
+        '<button class="btn primary" data-act="saccept"' + (E.canAcceptSvara(S) ? '' : ' disabled') + '>Погодитись</button>' +
         '<button class="btn" data-act="sdecline">Відмовитись</button>';
     }
     return '<div class="hint">Чекаємо відповіді: ' + nameOf(o.to) + '…</div>';
@@ -443,6 +444,7 @@
       case 'fold': return humanAct({ type: 'fold' });
       case 'check': return humanAct({ type: 'check' });
       case 'call': return humanAct({ type: 'call' });
+      case 'keep': return humanAct({ type: 'keep' });
       case 'open': return humanAct({ type: 'open' });
       case 'allin': return humanAct({ type: 'allin' });
       case 'rebuy': return doRebuy();

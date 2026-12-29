@@ -45,6 +45,7 @@
     const L = S.level, A = S.ante;
     const rem = E.remaining(S);
     const nOpp = rem.length - 1;
+    if (leg.keep) return { type: 'keep' };
 
     // Ще не дивився карти: піти (перетемнити) втемну чи подивитись. Повторно темнить рідше й лише поки це дешево
     if (leg.look) {
@@ -116,6 +117,7 @@
   // Чи погоджується бот на запропоновану свару: слабка рука радше погодиться, сильна відмовить
   function respondSvara(S, id) {
     const p = S.players[id];
+    if (!E.canAcceptSvara(S)) return false;
     const eq = p.looked ? winProb(S, p.hand, 1, 140) : 0.5;
     const base = eq < 0.4 ? 0.75 : eq < 0.6 ? 0.35 : 0.08;
     return S.rng() < base * (0.7 + p.persona.join);
