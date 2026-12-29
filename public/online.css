@@ -138,3 +138,22 @@ html[data-theme="light"] .chat-btn[aria-pressed="true"] { color: var(--brass-ink
 
 /* На телефоні плаваюча кнопка «Голос» не має закривати кнопки гри внизу */
 @media (max-width: 760px) { body.in-game:has(.voice) .controls { padding-bottom: 52px; } }
+
+/* Згортання чату і журналу */
+.chat-head h2, .log-head h2 { cursor: pointer; }
+.cmin-btn svg, .lmin-btn svg { transition: transform .2s; }
+body.chat-min .cmin-btn svg, body.log-min .lmin-btn svg { transform: rotate(180deg); }
+@media (min-width: 761px) {
+  body.log-min .log { align-self: start; overflow: hidden; }
+  body.log-min .log ol { display: none; }
+  body.log-min .log h2 { margin-bottom: 0; }
+}
+@media (min-width: 761px) {
+  body.chat-min .chat { height: auto; padding-bottom: 10px; }
+  body.chat-min .chat > :not(.chat-head) { display: none; }
+}
+/* на телефоні чат — шторка знизу: її закривають хрестиком, згортати окремо не треба */
+@media (max-width: 760px) {
+  .chat .cmin-btn { display: none; }
+  .chat { bottom: var(--kb, 0px); max-height: calc(var(--vvh, 100dvh) - 20px); }
+}
