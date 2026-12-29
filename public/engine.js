@@ -269,7 +269,8 @@
     switch (a.type) {
       case 'look':
         if (!leg.look) return false;
-        p.looked = true;
+        // подивився карти — більше не «темний»: наступний гравець може його звірити
+        p.looked = true; p.dark = false;
         return true;
 
       case 'fold':
