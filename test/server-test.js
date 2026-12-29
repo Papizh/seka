@@ -17,6 +17,8 @@ function client(name) {
     c.ws.on('message', (d) => {
       const m = JSON.parse(d);
       c.msgs++;
+      if (m.t === 'chat') (c.chat = c.chat || []).push(m.m);
+      if (m.t === 'chathist') c.hist = m.msgs;
       if (m.t === 'state') { c.state = m; check(c); }
       else if (m.t === 'joined') { c.token = m.token; c.room = m.room; }
       else if (m.t === 'error') c.errors.push(m.msg);
@@ -118,6 +120,27 @@ function play(c) {
   D.send({ t: 'join', room: 'ZZZZZ', name: 'Гліб' });
   await until(() => D.errors.length, 2000, 'помилка коду');
   assert(/не знайдено/.test(D.errors[0]));
+
+  // чат: бачать усі за столом, текст обрізається, порожнє ігнорується, часті повідомлення відсікаються
+  A.send({ t: 'chat', text: '  Привіт 👋  ' });
+  await until(() => [A, B, C].every((c) => c.chat && c.chat.length === 1), 2000, 'чат');
+  assert.strictEqual(B.chat[0].text, 'Привіт 👋');
+  assert.strictEqual(B.chat[0].name, 'Аннаscript');
+  A.send({ t: 'chat', text: 'надто швидко' });
+  await until(() => A.errors.length, 1000, 'ліміт частоти чату');
+  A.errors.length = 0;
+  await sleep(750);
+  A.send({ t: 'chat', text: '   ' }); A.send({ t: 'chat', text: 5 });
+  await sleep(750);
+  B.send({ t: 'chat', text: '😀'.repeat(300) });
+  await until(() => A.chat.length === 2, 2000, 'довге повідомлення');
+  assert.strictEqual(Array.from(A.chat[1].text).length, 200, 'довжина обмежена');
+  assert.strictEqual(A.chat.length, 2, 'порожні не доходять');
+  const E = client('Едік'); await E.connect();
+  E.send({ t: 'join', room: code, name: 'Едік' });
+  await until(() => E.hist, 2000, 'історія чату');
+  assert.strictEqual(E.hist.length, 2, 'новий гравець бачить історію');
+  E.ws.close();
 
   // лише господар міняє налаштування і починає
   B.send({ t: 'settings', chips: 50 });

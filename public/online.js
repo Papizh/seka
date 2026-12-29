@@ -54,12 +54,16 @@
       if (m.t === 'joined') {
         session = { room: m.room, token: m.token }; store.set('seka-online', session);
         history.replaceState(null, '', '?room=' + m.room);
+      } else if (m.t === 'chathist') {
+        chat.list = m.msgs || []; chat.seen = chat.list.length ? chat.list[chat.list.length - 1].id : 0; chat.unread = 0; renderChat(); renderTop();
+      } else if (m.t === 'chat') {
+        onChat(m.m);
       } else if (m.t === 'state') {
         V = m; ui.recvAt = Date.now(); render(); checkVersion();
         // господар: запам'ятовуємо налаштування столу, щоб наступний стіл створився з ними
         if (m.host && m.settings) store.set('seka-settings', m.settings);
       } else if (m.t === 'error') {
-        if (m.code === 'noroom') { session = null; store.set('seka-online', null); V = null; render(); }
+        if (m.code === 'noroom') { session = null; chat.list = []; chat.unread = 0; setChat(false); store.set('seka-online', null); V = null; render(); }
         if (m.code === 'replaced') { stopped = true; setConn('Цей стіл відкрито в іншій вкладці. Оновіть сторінку, щоб грати тут.'); }
         toast(m.msg);
       }
@@ -108,13 +112,87 @@
     }
     h += '<button class="btn ghost hide-m" data-act="looks">Вигляд</button><button class="btn ghost hide-m" data-act="rules">Правила</button>';
     if (V) h += '<button class="btn ghost hide-m" data-act="menu">Меню</button>';
+    if (V) h += '<button class="icon-btn chat-btn" data-act="chatopen" aria-label="Чат' + (chat.unread ? ', нових: ' + chat.unread : '') + '" aria-pressed="' + !$('#chat').hidden + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a7 7 0 0 1-10.2 6.2L4 19.5l1.4-4.3A7 7 0 1 1 20 12z"></path></svg>' + (chat.unread ? '<i class="badge">' + (chat.unread > 9 ? '9+' : chat.unread) + '</i>' : '') + '</button>';
     // телефон: замість кнопок — журнал і меню іконками
     if (V && V.game) h += '<button class="icon-btn only-m" id="logBtn" data-act="logopen" aria-label="Журнал ходів" aria-pressed="' + document.body.classList.contains('log-open') + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"></path><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle></svg></button>';
     h += '<button class="icon-btn only-m" data-act="menu" aria-label="Меню"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>';
     $('#topActions').innerHTML = h;
     document.body.classList.toggle('in-game', !!(V && V.game));
     if (!(V && V.game)) document.body.classList.remove('log-open');
+    if (!V && !$('#chat').hidden) setChat(false);
   }
+
+  /* ---------- Чат ---------- */
+  const QUICK = ['👍', '😂', '🔥', '😮', '😡', '🤝', '👏', '🍀'];
+  const EMOJI = ['😀', '😂', '🤣', '😉', '😎', '🤔', '😮', '😱', '😡', '😭', '🥳', '😴', '🙈', '🤡', '😈', '🤑',
+    '👍', '👎', '👏', '🙌', '🤝', '💪', '🙏', '👀', '🔥', '💥', '💰', '💸', '🍀', '🎉', '❤️', '💔',
+    '♠️', '♥️', '♣️', '♦️', '🃏', '🎲', '🎰', '🏆', '😏', '🤞', '🫡', '🥶', '🤯', '🫠', '😬', '🥱'];
+  const chat = { list: [], unread: 0, seen: 0 };
+  const myKey = () => (session && session.token ? session.token.slice(0, 8) : '');
+  const isEmojiOnly = (t) => t.length <= 16 && /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F|\u200D|\s)+$/u.test(t);
+  const hhmm = (ts) => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  function chatLi(c) {
+    const li = document.createElement('li');
+    const mine = c.from === myKey();
+    li.className = 'cm' + (mine ? ' mine' : '') + (isEmojiOnly(c.text) ? ' big' : '');
+    const h = document.createElement('div'); h.className = 'cm-h';
+    h.textContent = (mine ? 'Ви' : c.name) + ' · ' + hhmm(c.ts);
+    const t = document.createElement('div'); t.className = 'cm-t'; t.textContent = c.text;
+    li.appendChild(h); li.appendChild(t);
+    return li;
+  }
+  function renderChat() {
+    const ol = $('#chatlist');
+    ol.innerHTML = '';
+    if (!chat.list.length) { const li = document.createElement('li'); li.className = 'cm-empty'; li.textContent = 'Поки тихо. Напишіть щось або надішліть емоджі.'; ol.appendChild(li); }
+    chat.list.forEach((c) => ol.appendChild(chatLi(c)));
+    ol.scrollTop = ol.scrollHeight;
+  }
+  function onChat(c) {
+    if (chat.list.some((x) => x.id === c.id)) return;
+    const open = !$('#chat').hidden;
+    chat.list.push(c); if (chat.list.length > 100) chat.list.shift();
+    if (open) {
+      const ol = $('#chatlist'), atEnd = ol.scrollHeight - ol.scrollTop - ol.clientHeight < 60;
+      const empty = ol.querySelector('.cm-empty'); if (empty) empty.remove();
+      ol.appendChild(chatLi(c));
+      if (atEnd || c.from === myKey()) ol.scrollTop = ol.scrollHeight;
+    } else if (c.from !== myKey()) { chat.unread++; renderTop(); }
+    // емоджі від інших спливає над столом, поки чат закрито
+    if (!open && c.from !== myKey() && isEmojiOnly(c.text)) flyEmoji(c);
+  }
+  function flyEmoji(c) {
+    const el = document.createElement('div');
+    el.className = 'fly-e'; el.style.left = (15 + Math.random() * 70) + '%';
+    const e = document.createElement('span'); e.textContent = c.text;
+    const n = document.createElement('small'); n.textContent = c.name;
+    el.appendChild(e); el.appendChild(n);
+    $('#fly').appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+  function setChat(open) {
+    const el = $('#chat');
+    el.hidden = !open;
+    document.body.classList.toggle('chat-open', open);
+    if (open) {
+      chat.unread = 0; renderChat();
+      if (!$('#chatquick').firstChild) $('#chatquick').innerHTML = QUICK.map((e) => '<button type="button" class="qe" data-act="chatquick" data-e="' + e + '" aria-label="Надіслати ' + e + '">' + e + '</button>').join('');
+      if (!$('#chatpick').firstChild) $('#chatpick').innerHTML = EMOJI.map((e) => '<button type="button" class="qe" data-act="chatadd" data-e="' + e + '">' + e + '</button>').join('');
+      if (window.matchMedia('(min-width: 761px)').matches) $('#chatin').focus();
+    } else $('#chatpick').hidden = true;
+    renderTop();
+  }
+  function sendChat(text) {
+    text = String(text || '').trim();
+    if (!text) return false;
+    send({ t: 'chat', text });
+    return true;
+  }
+  $('#chatform').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const i = $('#chatin');
+    if (sendChat(i.value)) { i.value = ''; $('#chatpick').hidden = true; }
+  });
 
   function renderHome() {
     ui.mode = 'home';
@@ -574,6 +652,11 @@
       case 'antepick': { $('#ante-in').value = b.dataset.val; return; }
       case 'anteapply': { send({ t: 'ante', v: Number($('#ante-in').value) }); return closeModal(); }
       case 'menu': return showMenu();
+      case 'chatopen': return setChat($('#chat').hidden);
+      case 'chatclose': return setChat(false);
+      case 'chatemoji': { const p = $('#chatpick'); p.hidden = !p.hidden; return; }
+      case 'chatquick': return void sendChat(b.dataset.e);
+      case 'chatadd': { const i = $('#chatin'); i.value += b.dataset.e; i.focus(); return; }
       case 'logopen': return setLog(!document.body.classList.contains('log-open'));
       case 'logclose': return setLog(false);
       case 'endgame': send({ t: 'end' }); return closeModal();
@@ -581,7 +664,7 @@
       case 'timers': return showTimers();
       case 'leave': {
         if (V && V.me !== null) send({ t: 'stand' });
-        session = null; store.set('seka-online', null); V = null; ui.mode = '';
+        session = null; store.set('seka-online', null); V = null; ui.mode = ''; chat.list = []; chat.unread = 0; setChat(false);
         history.replaceState(null, '', location.pathname);
         stopped = false; closeModal();
         try { ws.close(); } catch (x) { /* вже закрито */ }
@@ -612,6 +695,7 @@
     if (pk && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); peekCard(Number(pk.dataset.i)); return; }
     if (e.key === 'Enter' && e.target.id === 'hcode') { e.preventDefault(); document.querySelector('[data-act="joinroom"]').click(); }
     if (e.key === 'Escape' && !$('#modal').hidden) closeModal();
+    else if (e.key === 'Escape' && !$('#chat').hidden) setChat(false);
     else if (e.key === 'Escape' && document.body.classList.contains('log-open')) setLog(false);
   });
 

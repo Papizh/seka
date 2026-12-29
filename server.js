@@ -74,7 +74,7 @@ function createRoom() {
     code: newCode(), hostToken: null, members: new Map(), seats: Array(SEATS).fill(null),
     // Таймери в секундах; 0 — без обмеження (тоді господар може пропустити хід вручну)
     settings: { chips: 1000, ante: 20, twoAces: true, turnTime: 60, svaraTime: 30, pauseTime: 10 },
-    S: null, log: [], seenSeq: 0, vis: null, timer: null, deadline: 0, actor: null,
+    S: null, log: [], chat: [], chatSeq: 0, seenSeq: 0, vis: null, timer: null, deadline: 0, actor: null,
     ready: new Set(), pendingJoin: new Set(), leaving: new Set(), lastActive: Date.now()
   };
   rooms.set(room.code, room);
@@ -342,6 +342,15 @@ function startGame(room) {
   addLog(room, 'Гру почато. Стартові фішки ' + st.chips + ', базова ставка ' + st.ante + '.', 'sys');
 }
 
+/* ---------- Чат ---------- */
+const CHAT_KEEP = 100, CHAT_MAX = 200;
+function cleanChat(v) {
+  if (typeof v !== 'string') return '';
+  // без керувальних символів; пробіли стискаємо; обрізаємо за символами, а не за байтами
+  const t = v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+  return Array.from(t).slice(0, CHAT_MAX).join('');
+}
+
 /* ---------- Повідомлення від гравців ---------- */
 function handle(ws, msg) {
   const t = msg.t;
@@ -382,6 +391,7 @@ function handle(ws, msg) {
       if (free >= 0) { room.seats[free] = tok; m.seat = free; }
     }
     send(ws, { t: 'joined', room: room.code, token: tok, name: m.name });
+    send(ws, { t: 'chathist', msgs: room.chat });
     return step(room);
   }
 
@@ -397,6 +407,20 @@ function handle(ws, msg) {
 
   switch (t) {
     case 'ping': return send(ws, { t: 'pong' });
+
+    case 'chat': {
+      // Чат столу: текст і емоджі, до 200 символів; не частіше ніж раз на 0,4 с від одного гравця
+      const text = cleanChat(msg.text);
+      if (!text) return;
+      const now = Date.now();
+      if (m.chatAt && now - m.chatAt < 400) return err('Не так швидко.');
+      m.chatAt = now;
+      const c = { id: ++room.chatSeq, name: m.name, from: ws.token.slice(0, 8), text, ts: now };
+      room.chat.push(c);
+      if (room.chat.length > CHAT_KEEP) room.chat.shift();
+      for (const [, mm] of room.members) if (mm.ws) send(mm.ws, { t: 'chat', m: c });
+      return;
+    }
 
     case 'sit': {
       const i = int(msg.seat);
